@@ -1,13 +1,36 @@
-from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, Image
+from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, Flowable
 from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.lib import colors
+from reportlab.graphics.barcode.qr import QrCodeWidget
+from reportlab.graphics.shapes import Drawing
+from reportlab.graphics import renderPDF
 from datetime import datetime
 from html import escape
 import os
 import secrets
-import qrcode
 
 BACKEND_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+class QRCodeFlowable(Flowable):
+    """Render a QR code directly with ReportLab, without image libraries."""
+
+    def __init__(self, value: str, size: int = 100):
+        super().__init__()
+        widget = QrCodeWidget(value)
+        x1, y1, x2, y2 = widget.getBounds()
+        width, height = x2 - x1, y2 - y1
+        self.width = size
+        self.height = size
+        self.drawing = Drawing(
+            size,
+            size,
+            transform=[size / width, 0, 0, size / height, -x1 * size / width, -y1 * size / height],
+        )
+        self.drawing.add(widget)
+
+    def draw(self):
+        renderPDF.draw(self.drawing, self.canv, 0, 0)
 
 
 def generate_receipt_number(donation):
@@ -83,10 +106,7 @@ def generate_receipt(donation, db):
         f"Amount: {donation.amount}\n"
         f"PAN: {donation.donor_pan or 'N/A'}"
     )
-    qr = qrcode.make(qr_data)
-    qr_path = os.path.join(receipts_dir, f"qr_{donation.id}_{token}.png")
-    qr.save(qr_path)
-    elements.extend([Image(qr_path, width=100, height=100), Spacer(1, 20)])
+    elements.extend([QRCodeFlowable(qr_data, size=100), Spacer(1, 20)])
 
     elements.append(Paragraph(
         "This receipt is issued for donation received by Shri Krishna Udhav Memorial Trust.<br/>"
