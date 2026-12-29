@@ -162,3 +162,43 @@ def test_upload_validator_rejects_fake_image_and_accepts_plain_text():
     invalid_image = UploadFile(file=BytesIO(b"not an image"), filename="image.png")
     assert validate_file_upload(valid_text)[0] is True
     assert validate_file_upload(invalid_image)[0] is False
+
+
+def test_admin_write_rejects_cross_origin_request():
+    import asyncio
+    from starlette.requests import Request
+    from starlette.responses import Response
+    from core.middleware import error_handling_middleware
+
+    scope = {
+        "type": "http",
+        "method": "POST",
+        "path": "/admin/events/delete/1",
+        "headers": [(b"origin", b"https://attacker.example")],
+        "query_string": b"",
+        "scheme": "https",
+        "server": ("shrikrishnaudhavmemorialtrust.org", 443),
+        "client": ("127.0.0.1", 12345),
+    }
+    request = Request(scope)
+
+    async def next_handler(_request):
+        return Response("ok")
+
+    response = asyncio.run(error_handling_middleware(request, next_handler))
+    assert response.status_code == 403
+
+
+def test_receipt_qr_flowable_renders_without_image_dependencies():
+    from io import BytesIO
+    from reportlab.pdfgen import canvas
+    from services.receipt_service import QRCodeFlowable
+
+    buffer = BytesIO()
+    pdf = canvas.Canvas(buffer)
+    flowable = QRCodeFlowable("Trust receipt test", size=100)
+    width, height = flowable.wrap(100, 100)
+    assert width == 100 and height == 100
+    flowable.drawOn(pdf, 0, 0)
+    pdf.save()
+    assert buffer.getvalue().startswith(b"%PDF")
