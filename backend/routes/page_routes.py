@@ -12,6 +12,7 @@ from database import get_db
 from models import Event, News, TeamMember, Project, GalleryImage, Contact, Volunteer
 from services.email_service import email_service
 from utils.auth_guard import admin_required
+from html import escape
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -152,16 +153,18 @@ def submit_contact(
         
         # Send acknowledgment email to user
         subject_text = "We Received Your Message"
+        safe_name = escape(name)
+        safe_message = escape(message)
         html_content = f"""
         <html>
         <body style="font-family: Arial, sans-serif;">
             <div style="max-width: 600px; margin: 0 auto;">
                 <h2>Thank You for Contacting Us!</h2>
-                <p>Dear {name},</p>
+                <p>Dear {safe_name},</p>
                 <p>We have received your message and will get back to you as soon as possible.</p>
                 <div style="background-color: #f5f5f5; padding: 15px; border-radius: 5px; margin: 20px 0;">
                     <p><strong>Your Message:</strong></p>
-                    <p>{message}</p>
+                    <p>{safe_message}</p>
                 </div>
                 <p style="margin-top: 30px; color: #666;">
                     Best regards,<br>
@@ -233,12 +236,13 @@ def submit_volunteer(
         
         # Send acknowledgment email
         subject_text = "Volunteer Application Received 🙏"
+        safe_name = escape(name)
         html_content = f"""
         <html>
         <body style="font-family: Arial, sans-serif;">
             <div style="max-width: 600px; margin: 0 auto;">
                 <h2>Thank You for Your Interest!</h2>
-                <p>Dear {name},</p>
+                <p>Dear {safe_name},</p>
                 <p>We have received your volunteer application. Our team will review it and get back to you soon.</p>
                 <div style="background-color: #e8f5e9; padding: 15px; border-radius: 5px; margin: 20px 0; border-left: 4px solid #28a745;">
                     <p><strong>Application Status:</strong> <span style="color: #28a745;">PENDING REVIEW</span></p>
