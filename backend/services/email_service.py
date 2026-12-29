@@ -222,7 +222,7 @@ class EmailService:
                     <h2>Hello {escape(volunteer_name)},</h2>
                     <div style="background-color: {color}; padding: 20px; border-radius: 5px; margin: 20px 0;">
                         <p style="margin: 0; color: white; font-size: 18px; font-weight: bold;">
-                            Application Status: {status.upper()}
+                            Application Status: {escape(status.upper())}
                         </p>
                     </div>
                     <p>{escape(message)}</p>
@@ -262,7 +262,7 @@ class EmailService:
                     <p>We have received your message and will get back to you soon.</p>
                     <div style="background-color: #f5f5f5; padding: 15px; border-radius: 5px; margin: 20px 0;">
                         <p><strong>Your Message:</strong></p>
-                        <p>{message}</p>
+                        <p>{escape(message)}</p>
                     </div>
                     <p style="margin-top: 30px; color: #666;">
                         Best regards,<br>
