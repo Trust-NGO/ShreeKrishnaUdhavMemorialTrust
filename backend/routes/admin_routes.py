@@ -360,6 +360,7 @@ def events_page(
     page: int = Query(1, ge=1),
     limit: int = 6
 ):
+    admin_required(request)
     total = db.query(Event).count()
 
     events = (
@@ -437,6 +438,7 @@ def audit(
 
 @router.get("/team_members")
 async def get_team_members(request: Request, db: Session = Depends(get_db)):
+    admin_required(request)
     # Fetch all team members from the database
     team_members = db.query(TeamMember).all()
     
