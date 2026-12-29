@@ -11,6 +11,7 @@ import os
 from database import get_db
 from models import Event, News, TeamMember, Project, GalleryImage, Contact, Volunteer
 from services.email_service import email_service
+from utils.auth_guard import admin_required
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -269,11 +270,13 @@ def submit_volunteer(
 
 @router.post("/admin/volunteers/api/update-status")
 def update_status_api(
+    request: Request,
     volunteer_id: int = Form(...),
     action: str = Form(...),
     db: Session = Depends(get_db)
 ):
-    """Update volunteer status and send notification email"""
+    """Update volunteer status and send notification email."""
+    admin_required(request)
     try:
         vol = db.query(Volunteer).get(volunteer_id)
         
