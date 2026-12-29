@@ -60,5 +60,5 @@ def verify_payment(payment_data: PaymentVerificationData, request: Request, db: 
     except HTTPException:
         raise
     except Exception:
-        logger.exception("Payment verification failed")
+        logger.error("Unexpected payment verification failure")
         raise HTTPException(status_code=500, detail="Payment verification failed")
