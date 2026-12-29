@@ -30,7 +30,7 @@ def home(request: Request, db: Session = Depends(get_db)):
     news = db.query(News).filter(News.published == True).limit(2).all()
     team = db.query(TeamMember).limit(5).all()
 
-    return templates.TemplateResponse("index.html", {
+    return templates.TemplateResponse(request, "index.html", {
         "request": request,
         "events": events,
         "news": news,
@@ -40,53 +40,53 @@ def home(request: Request, db: Session = Depends(get_db)):
 # ✅ STATIC PAGES
 @router.get("/about", response_class=HTMLResponse)
 def about(request: Request):
-    return templates.TemplateResponse("about.html", {"request": request})
+    return templates.TemplateResponse(request, "about.html", {"request": request})
 
 @router.get("/mission", response_class=HTMLResponse)
 def mission(request: Request):
-    return templates.TemplateResponse("mission.html", {"request": request})
+    return templates.TemplateResponse(request, "mission.html", {"request": request})
 
 @router.get("/objectives", response_class=HTMLResponse)
 def objectives(request: Request):
-    return templates.TemplateResponse("objective.html", {"request": request})
+    return templates.TemplateResponse(request, "objective.html", {"request": request})
 
 @router.get("/donate", response_class=HTMLResponse)
 def donate(request: Request):
-    return templates.TemplateResponse("donate.html", {"request": request})
+    return templates.TemplateResponse(request, "donate.html", {"request": request})
 
 @router.get("/contact", response_class=HTMLResponse)
 def contact(request: Request):
-    return templates.TemplateResponse("contact.html", {"request": request})
+    return templates.TemplateResponse(request, "contact.html", {"request": request})
 
 @router.get("/privacy", response_class=HTMLResponse)
 def privacy(request: Request):
-    return templates.TemplateResponse("privacy.html", {"request": request})
+    return templates.TemplateResponse(request, "privacy.html", {"request": request})
 
 @router.get("/terms", response_class=HTMLResponse)
 def terms(request: Request):
-    return templates.TemplateResponse("terms.html", {"request": request})
+    return templates.TemplateResponse(request, "terms.html", {"request": request})
 
 @router.get("/refund", response_class=HTMLResponse)
 def refund(request: Request):
-    return templates.TemplateResponse("refund.html", {"request": request})
+    return templates.TemplateResponse(request, "refund.html", {"request": request})
 
 @router.get("/disclaimer", response_class=HTMLResponse)
 def disclaimer(request: Request):
-    return templates.TemplateResponse("disclaimer.html", {"request": request})
+    return templates.TemplateResponse(request, "disclaimer.html", {"request": request})
 
 @router.get("/child-protection", response_class=HTMLResponse)
 def child_protection(request: Request):
-    return templates.TemplateResponse("child_protection.html", {"request": request})
+    return templates.TemplateResponse(request, "child_protection.html", {"request": request})
 
 @router.get("/financial-transparency", response_class=HTMLResponse)
 def financial_transparency(request: Request):
-    return templates.TemplateResponse("financial_transparency.html", {"request": request})
+    return templates.TemplateResponse(request, "financial_transparency.html", {"request": request})
 
 # ✅ DYNAMIC PAGES
 @router.get("/events", response_class=HTMLResponse)
 def events_page(request: Request, db: Session = Depends(get_db)):
     events = db.query(Event).all()
-    return templates.TemplateResponse("events.html", {
+    return templates.TemplateResponse(request, "events.html", {
         "request": request,
         "events": events
     })
@@ -94,7 +94,7 @@ def events_page(request: Request, db: Session = Depends(get_db)):
 @router.get("/team", response_class=HTMLResponse)
 def team_page(request: Request, db: Session = Depends(get_db)):
     team = db.query(TeamMember).all()
-    return templates.TemplateResponse("team.html", {
+    return templates.TemplateResponse(request, "team.html", {
         "request": request,
         "team": team
     })
@@ -102,7 +102,7 @@ def team_page(request: Request, db: Session = Depends(get_db)):
 @router.get("/gallery", response_class=HTMLResponse)
 def gallery_page(request: Request, db: Session = Depends(get_db)):
     images = db.query(GalleryImage).all()
-    return templates.TemplateResponse("gallery.html", {
+    return templates.TemplateResponse(request, "gallery.html", {
         "request": request,
         "images": images
     })
@@ -110,7 +110,7 @@ def gallery_page(request: Request, db: Session = Depends(get_db)):
 @router.get("/projects", response_class=HTMLResponse)
 def projects_page(request: Request, db: Session = Depends(get_db)):
     projects = db.query(Project).all()
-    return templates.TemplateResponse("project.html", {
+    return templates.TemplateResponse(request, "project.html", {
         "request": request,
         "projects": projects
     })
@@ -198,7 +198,7 @@ def submit_contact(
 
 @router.get("/volunteer", response_class=HTMLResponse)
 def join_us_page(request: Request):
-    return templates.TemplateResponse("volunteer_registration.html", {"request": request})
+    return templates.TemplateResponse(request, "volunteer_registration.html", {"request": request})
 
 @router.post("/submit-volunteer")
 def submit_volunteer(
