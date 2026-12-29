@@ -23,6 +23,26 @@ BACKEND_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TEMPLATES_DIR = os.path.join(BACKEND_DIR, "templates")
 templates = Jinja2Templates(directory=TEMPLATES_DIR)
 
+@router.get("/receipts/{token}")
+def download_donation_receipt(token: str, db: Session = Depends(get_db)):
+    """Serve a donation receipt only through its unguessable access token."""
+    if not token or len(token) > 64:
+        raise HTTPException(status_code=404, detail="Receipt not found")
+    donation = db.query(Donation).filter(Donation.receipt_token == token).first()
+    if not donation:
+        raise HTTPException(status_code=404, detail="Receipt not found")
+    file_path = os.path.join(BACKEND_DIR, "receipts", f"receipt_{donation.id}_{token}.pdf")
+    if not os.path.isfile(file_path):
+        raise HTTPException(status_code=404, detail="Receipt not found")
+    return FileResponse(
+        file_path,
+        media_type="application/pdf",
+        filename=f"donation_receipt_{donation.id}.pdf",
+        headers={"Cache-Control": "private, no-store"},
+    )
+
+
+
 # ✅ HOME
 @router.get("/", response_class=HTMLResponse)
 def home(request: Request, db: Session = Depends(get_db)):
