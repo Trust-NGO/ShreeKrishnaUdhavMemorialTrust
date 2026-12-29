@@ -31,3 +31,134 @@ def test_bcrypt_does_not_silently_truncate_passwords():
     assert verify_password("A-Strong-Password-1!wrong", hashed) is False
     long_password = "A" * 70 + "€"
     assert verify_password(long_password, hashed) is False
+
+
+def test_admin_guard_rejects_missing_session():
+    import pytest
+    from fastapi import HTTPException, Request
+    from utils.auth_guard import admin_required
+
+    request = Request({
+        "type": "http",
+        "method": "GET",
+        "path": "/admin/dashboard",
+        "headers": [],
+        "query_string": b"",
+        "scheme": "https",
+        "server": ("shrikrishnaudhavmemorialtrust.org", 443),
+        "client": ("127.0.0.1", 12345),
+        "session": {},
+    })
+    with pytest.raises(HTTPException) as error:
+        admin_required(request)
+    assert error.value.status_code == 401
+
+
+def test_reset_tokens_are_hashed_persistent_and_one_time():
+    from datetime import datetime
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+    from database import Base
+    from models import PasswordResetToken
+    from utils.security import generate_reset_token, validate_reset_token, consume_reset_token
+
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine)
+    session = sessionmaker(bind=engine)()
+    try:
+        token = generate_reset_token(123, "admin@example.org", session)
+        row = session.query(PasswordResetToken).one()
+        assert row.token_hash != token
+        assert validate_reset_token(token, session) == (True, "Valid token", 123)
+        assert consume_reset_token(token, session) is True
+        session.commit()
+        assert validate_reset_token(token, session)[0] is False
+    finally:
+        session.close()
+        engine.dispose()
+
+
+def test_payment_verification_uses_provider_amount_and_is_idempotent(monkeypatch):
+    import pytest
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+    from fastapi import HTTPException
+    from database import Base
+    from models import Donation
+    import services.payment_service as payment_service
+
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine)
+    session = sessionmaker(bind=engine)()
+
+    class FakeUtility:
+        def verify_payment_signature(self, payload):
+            return None
+
+    class FakeOrders:
+        def fetch(self, order_id):
+            return {"id": order_id, "amount": 12500, "currency": "INR"}
+
+    class FakePayments:
+        def fetch(self, payment_id):
+            return {
+                "id": payment_id,
+                "order_id": "order_test_123",
+                "amount": 12500,
+                "currency": "INR",
+                "status": "captured",
+            }
+
+    class FakeClient:
+        utility = FakeUtility()
+        order = FakeOrders()
+        payment = FakePayments()
+
+    monkeypatch.setattr(payment_service, "razorpay_client", FakeClient())
+    monkeypatch.setattr(payment_service, "generate_receipt", lambda donation, db: ("R-1", "/receipts/token"))
+
+    payload = {
+        "razorpay_order_id": "order_test_123",
+        "razorpay_payment_id": "pay_test_123",
+        "razorpay_signature": "x" * 32,
+        "donor_name": "Test Donor",
+        "donor_email": "donor@example.org",
+    }
+    try:
+        result = payment_service.verify_payment_and_save(payload, session)
+        assert result["status"] == "success"
+        assert result["amount"] == 125.0
+        assert session.query(Donation).count() == 1
+
+        duplicate = payment_service.verify_payment_and_save(payload, session)
+        assert duplicate["duplicate"] is True
+        assert session.query(Donation).count() == 1
+
+        bad_payload = dict(payload, razorpay_payment_id="pay_other_123")
+        class WrongAmountPayments:
+            def fetch(self, payment_id):
+                return {
+                    "id": payment_id,
+                    "order_id": "order_test_123",
+                    "amount": 100,
+                    "currency": "INR",
+                    "status": "captured",
+                }
+        monkeypatch.setattr(FakeClient, "payment", WrongAmountPayments())
+        with pytest.raises(HTTPException) as error:
+            payment_service.verify_payment_and_save(bad_payload, session)
+        assert error.value.status_code == 400
+    finally:
+        session.close()
+        engine.dispose()
+
+
+def test_upload_validator_rejects_fake_image_and_accepts_plain_text():
+    from io import BytesIO
+    from starlette.datastructures import UploadFile
+    from routes.admin_routes import validate_file_upload
+
+    valid_text = UploadFile(file=BytesIO(b"plain text"), filename="note.txt")
+    invalid_image = UploadFile(file=BytesIO(b"not an image"), filename="image.png")
+    assert validate_file_upload(valid_text)[0] is True
+    assert validate_file_upload(invalid_image)[0] is False
