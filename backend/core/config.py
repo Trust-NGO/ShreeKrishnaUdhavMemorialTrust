@@ -9,6 +9,7 @@ BACKEND_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 load_dotenv()
 
 ENVIRONMENT = os.getenv("ENVIRONMENT", "development")
+PUBLIC_BASE_URL = os.getenv("PUBLIC_BASE_URL", "https://shrikrishnaudhavmemorialtrust.org").rstrip("/")
 
 # Session secret key validation
 SESSION_SECRET_KEY = os.getenv("SESSION_SECRET_KEY")
