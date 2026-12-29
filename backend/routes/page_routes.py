@@ -118,6 +118,7 @@ def projects_page(request: Request, db: Session = Depends(get_db)):
 
 @router.post("/contact")
 def submit_contact(
+    request: Request,
     name: str = Form(..., min_length=2, max_length=255),
     email: EmailStr = Form(...),
     phone: str = Form(""),
@@ -127,7 +128,10 @@ def submit_contact(
 ):
     """Handle contact form submission with email notification"""
     try:
-        client_ip = "unknown"
+        client_ip = request.client.host if request.client else "unknown"
+        allowed, _ = consume_rate_limit(f"contact:{client_ip}", max_attempts=5, window=600)
+        if not allowed:
+            raise HTTPException(status_code=429, detail="Too many submissions. Please try again later.")
         # Check for spam/rate limiting (3 submissions per 5 minutes from same email)
         recent_contacts = db.query(Contact).filter(
             and_(
@@ -322,12 +326,13 @@ def update_status_api(
         
         # Send status update email
         subject_text = f"Volunteer Application Update - {status_text}"
+        safe_vol_name = escape(vol.name or "Volunteer")
         html_content = f"""
         <html>
         <body style="font-family: Arial, sans-serif;">
             <div style="max-width: 600px; margin: 0 auto;">
                 <h2>Application Status Update</h2>
-                <p>Dear {escape(vol.name or "Volunteer")},</p>
+                <p>Dear {safe_vol_name},</p>
                 <div style="background-color: {status_color}; color: white; padding: 15px; border-radius: 5px; margin: 20px 0;">
                     <p style="margin: 0; font-size: 18px; font-weight: bold;">Your Application Status: {status_text}</p>
                 </div>
