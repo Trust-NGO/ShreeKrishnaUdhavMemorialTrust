@@ -55,13 +55,13 @@ def check_rate_limit(identifier: str, max_attempts: int = MAX_LOGIN_ATTEMPTS, wi
         return True, "OK"
 
 
-def record_failed_attempt(identifier: str):
-    """Record a failed login attempt."""
+def record_failed_attempt(identifier: str, window: int = LOGIN_ATTEMPT_WINDOW):
+    """Record a failed authentication attempt."""
     with _rate_limit_lock:
         now = datetime.now()
         _prune_rate_limit_store(now)
         attempts = login_attempts.get(identifier, [])
-        fresh = [timestamp for timestamp in attempts if (now - timestamp).total_seconds() < LOGIN_ATTEMPT_WINDOW]
+        fresh = [timestamp for timestamp in attempts if (now - timestamp).total_seconds() < window]
         fresh.append(now)
         login_attempts[identifier] = fresh
     logger.warning("Failed authentication attempt")
