@@ -45,7 +45,7 @@ def login(
         logger.warning("Admin login rate limit exceeded")
         return templates.TemplateResponse(request, "admin/login.html", {
             "request": request,
-            "error": message
+            "error": "Too many login attempts. Please try again later."
         }, status_code=429)
 
     logger.info("Admin login attempt")
