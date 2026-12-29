@@ -3,6 +3,7 @@
 from datetime import datetime, timedelta
 from typing import Dict, Tuple
 import secrets
+import hashlib
 import logging
 from fastapi import HTTPException
 import os
@@ -59,66 +60,77 @@ def clear_attempts(identifier: str):
 
 
 # ================= PASSWORD RESET =================
-password_reset_tokens: Dict[str, Dict] = {}
 RESET_TOKEN_EXPIRY = 3600  # 1 hour
 
 
-def generate_reset_token(user_id: int, user_email: str) -> str:
-    """Generate a secure password reset token"""
+def _reset_token_hash(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def generate_reset_token(user_id: int, user_email: str, db) -> str:
+    """Create a one-time reset token; persist only its SHA-256 hash."""
+    from models import PasswordResetToken
+
     token = secrets.token_urlsafe(32)
-    password_reset_tokens[token] = {
-        "user_id": user_id,
-        "email": user_email,
-        "created_at": datetime.now(),
-        "used": False
-    }
-    logger.info(f"Password reset token generated for user {user_id}")
+    db.query(PasswordResetToken).filter(
+        PasswordResetToken.user_id == user_id,
+        PasswordResetToken.used.is_(False),
+    ).update({"used": True}, synchronize_session=False)
+    db.add(PasswordResetToken(
+        user_id=user_id,
+        token_hash=_reset_token_hash(token),
+        created_at=datetime.utcnow(),
+        used=False,
+    ))
+    db.commit()
+    logger.info("Password reset token created for admin user %s", user_id)
     return token
 
 
-def validate_reset_token(token: str) -> Tuple[bool, str, int]:
-    """
-    Validate a password reset token
-    Returns: (is_valid, message, user_id)
-    """
-    if token not in password_reset_tokens:
+def validate_reset_token(token: str, db) -> Tuple[bool, str, int]:
+    """Validate a reset token using the persistent token store."""
+    from models import PasswordResetToken
+
+    if not token or len(token) > 256:
         return False, "Invalid or expired token", -1
-    
-    token_data = password_reset_tokens[token]
-    
-    # Check if already used
-    if token_data.get("used"):
-        return False, "Token already used", -1
-    
-    # Check expiry
-    created_at = token_data["created_at"]
-    if (datetime.now() - created_at).total_seconds() > RESET_TOKEN_EXPIRY:
-        del password_reset_tokens[token]
+    row = db.query(PasswordResetToken).filter(
+        PasswordResetToken.token_hash == _reset_token_hash(token),
+        PasswordResetToken.used.is_(False),
+    ).first()
+    if not row:
+        return False, "Invalid or expired token", -1
+    if (datetime.utcnow() - row.created_at).total_seconds() > RESET_TOKEN_EXPIRY:
+        row.used = True
+        db.commit()
         return False, "Token expired", -1
-    
-    return True, "Valid token", token_data["user_id"]
+    return True, "Valid token", row.user_id
 
 
-def mark_reset_token_used(token: str):
-    """Mark a reset token as used"""
-    if token in password_reset_tokens:
-        password_reset_tokens[token]["used"] = True
-        logger.info(f"Password reset token marked as used")
+def mark_reset_token_used(token: str, db):
+    """Invalidate a reset token after successful password change."""
+    from models import PasswordResetToken
+
+    row = db.query(PasswordResetToken).filter(
+        PasswordResetToken.token_hash == _reset_token_hash(token),
+        PasswordResetToken.used.is_(False),
+    ).first()
+    if row:
+        row.used = True
+        db.commit()
+        logger.info("Password reset token consumed")
 
 
-def cleanup_expired_tokens():
-    """Remove expired reset tokens (call periodically)"""
-    now = datetime.now()
-    expired_tokens = [
-        token for token, data in password_reset_tokens.items()
-        if (now - data["created_at"]).total_seconds() > RESET_TOKEN_EXPIRY
-    ]
-    
-    for token in expired_tokens:
-        del password_reset_tokens[token]
-    
-    if expired_tokens:
-        logger.info(f"Cleaned up {len(expired_tokens)} expired reset tokens")
+def cleanup_expired_tokens(db):
+    """Delete expired reset-token records."""
+    from models import PasswordResetToken
+
+    cutoff = datetime.utcnow() - timedelta(seconds=RESET_TOKEN_EXPIRY)
+    deleted = db.query(PasswordResetToken).filter(
+        PasswordResetToken.created_at < cutoff
+    ).delete(synchronize_session=False)
+    db.commit()
+    if deleted:
+        logger.info("Removed %s expired password reset tokens", deleted)
 
 
 # ================= CSRF PROTECTION =================
