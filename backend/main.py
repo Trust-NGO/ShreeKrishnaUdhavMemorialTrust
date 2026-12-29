@@ -1,4 +1,5 @@
 from fastapi import FastAPI
+from core.config import ENVIRONMENT
 
 from database import engine, Base, migrate_db
 from core.logging_config import setup_logging
@@ -11,7 +12,13 @@ from routes import donation_routes, event_routes, page_routes, admin_routes, aut
 setup_logging()
 
 # Create app
-app = FastAPI(title="NGO ERP System", lifespan=lifespan)
+app = FastAPI(
+    title="NGO ERP System",
+    lifespan=lifespan,
+    docs_url=None if ENVIRONMENT == "production" else "/docs",
+    redoc_url=None if ENVIRONMENT == "production" else "/redoc",
+    openapi_url=None if ENVIRONMENT == "production" else "/openapi.json",
+)
 
 # Database tables
 Base.metadata.create_all(bind=engine)
