@@ -213,7 +213,7 @@ def submit_contact(
         raise
     except Exception as e:
         db.rollback()
-        logger.error(f"Contact form error: {str(e)}", exc_info=True)
+        logger.error("Contact form processing failed")
         return RedirectResponse("/contact?error=1", status_code=303)
 
 @router.get("/volunteer", response_class=HTMLResponse)
@@ -306,7 +306,7 @@ def submit_volunteer(
         raise
     except Exception as e:
         db.rollback()
-        logger.error(f"Volunteer submission error: {str(e)}", exc_info=True)
+        logger.error("Volunteer application processing failed")
         return RedirectResponse(url="/volunteer?error=1", status_code=303)
 
 
@@ -376,5 +376,5 @@ def update_status_api(
     
     except Exception as e:
         db.rollback()
-        logger.error(f"Volunteer status update error: {str(e)}", exc_info=True)
+        logger.error("Volunteer status update failed")
         return {"success": False, "message": "An error occurred"}
