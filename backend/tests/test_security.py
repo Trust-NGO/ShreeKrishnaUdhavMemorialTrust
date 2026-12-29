@@ -235,6 +235,13 @@ def test_live_asgi_routes_render_and_enforce_admin_origin():
             )
             assert cross_origin.status_code == 403
 
+            cross_origin_event_api = await client.post(
+                "/api/events/",
+                json={},
+                headers={"Origin": "https://attacker.example"},
+            )
+            assert cross_origin_event_api.status_code == 403
+
             same_origin_unauthenticated = await client.post(
                 "/admin/events/delete/999",
                 headers={"Origin": "https://shrikrishnaudhavmemorialtrust.org"},
