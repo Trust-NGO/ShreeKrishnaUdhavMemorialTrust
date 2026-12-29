@@ -6,6 +6,8 @@ from database import get_db
 from models import *
 import shutil
 import os
+import zipfile
+from PIL import Image
 from datetime import datetime
 from fastapi import Query
 from math import ceil
@@ -30,25 +32,40 @@ ALLOWED_EXTENSIONS = {'jpg', 'jpeg', 'png', 'gif', 'pdf', 'doc', 'docx', 'txt'}
 MAX_FILE_SIZE = 10 * 1024 * 1024  # 10MB
 
 def validate_file_upload(file: UploadFile) -> tuple:
-    """Validate file upload - returns (is_valid, error_message)"""
-    if not file:
-        return True, None
-    
-    # Check file extension
-    if file.filename:
-        safe_name = os.path.basename(file.filename.replace("\\", "/"))
-        ext = safe_name.rsplit('.', 1)[-1].lower() if '.' in safe_name else ''
-        if ext not in ALLOWED_EXTENSIONS:
-            return False, f"File type .{ext} not allowed. Allowed: {', '.join(ALLOWED_EXTENSIONS)}"
-    
-    # Check file size
-    if file.file:
+    """Validate extension, size and basic file signature before saving."""
+    if not file or not file.filename:
+        return False, "A file is required"
+
+    safe_name = os.path.basename(file.filename.replace("\\", "/"))
+    ext = safe_name.rsplit(".", 1)[-1].lower() if "." in safe_name else ""
+    if ext not in ALLOWED_EXTENSIONS:
+        return False, f"File type .{ext} not allowed"
+
+    try:
         file.file.seek(0, os.SEEK_END)
         size = file.file.tell()
         file.file.seek(0)
         if size > MAX_FILE_SIZE:
-            return False, f"File size exceeds {MAX_FILE_SIZE / (1024 * 1024):.1f}MB limit"
-    
+            return False, "File size exceeds 10MB limit"
+
+        header = file.file.read(16)
+        file.file.seek(0)
+        if ext in {"jpg", "jpeg", "png", "gif"}:
+            image = Image.open(file.file)
+            image.verify()
+        elif ext == "pdf" and not header.startswith(b"%PDF-"):
+            return False, "Invalid PDF file"
+        elif ext == "doc" and not header.startswith(bytes.fromhex("D0CF11E0A1B11AE1")):
+            return False, "Invalid DOC file"
+        elif ext == "docx" and not zipfile.is_zipfile(file.file):
+            return False, "Invalid DOCX file"
+        elif ext == "txt" and b"\x00" in header:
+            return False, "Invalid text file"
+        file.file.seek(0)
+    except Exception:
+        file.file.seek(0)
+        return False, "File content could not be validated"
+
     return True, None
 
 
