@@ -23,7 +23,7 @@ router = APIRouter()
 
 @router.get("/login")
 def login_page(request: Request):
-    return templates.TemplateResponse("admin/login.html", {"request": request})
+    return templates.TemplateResponse(request, "admin/login.html", {"request": request})
 
 
 @router.post("/login")
@@ -41,7 +41,7 @@ def login(
     is_allowed, message = check_rate_limit(rate_key)
     if not is_allowed:
         logger.warning(f"Rate limit exceeded for {username}")
-        return templates.TemplateResponse("admin/login.html", {
+        return templates.TemplateResponse(request, "admin/login.html", {
             "request": request,
             "error": message
         }, status_code=429)
@@ -54,7 +54,7 @@ def login(
     if not user or not verify_password(password, user.password):
         record_failed_attempt(rate_key)
         logger.warning(f"Invalid credentials for {username}")
-        return templates.TemplateResponse("admin/login.html", {
+        return templates.TemplateResponse(request, "admin/login.html", {
             "request": request,
             "error": "Invalid credentials"
         })
@@ -83,7 +83,7 @@ def logout(request: Request):
 @router.get("/forgot-password")
 def forgot_password_page(request: Request):
     """Forgot password page"""
-    return templates.TemplateResponse("admin/forgot_password.html", {"request": request})
+    return templates.TemplateResponse(request, "admin/forgot_password.html", {"request": request})
 
 
 @router.post("/forgot-password")
@@ -98,7 +98,7 @@ def forgot_password(
     client_ip = request.client.host if request.client else "unknown"
     allowed, _ = consume_rate_limit(f"reset:{email.strip().lower()}:{client_ip}", max_attempts=3, window=600)
     if not allowed:
-        return templates.TemplateResponse("admin/forgot_password.html", {
+        return templates.TemplateResponse(request, "admin/forgot_password.html", {
             "request": request,
             "message": "If the account exists, reset instructions will be sent to its registered email."
         }, status_code=200)
@@ -106,7 +106,7 @@ def forgot_password(
     # Validate email format
     is_valid, msg = validate_email(email)
     if not is_valid:
-        return templates.TemplateResponse("admin/forgot_password.html", {
+        return templates.TemplateResponse(request, "admin/forgot_password.html", {
             "request": request,
             "error": "Invalid email format"
         })
@@ -117,7 +117,7 @@ def forgot_password(
     if not user:
         # Don't reveal if user exists (security best practice)
         logger.warning(f"Password reset request for non-existent user: {email}")
-        return templates.TemplateResponse("admin/forgot_password.html", {
+        return templates.TemplateResponse(request, "admin/forgot_password.html", {
             "request": request,
             "message": "If the account exists, reset instructions will be sent to its registered email."
         })
@@ -146,14 +146,14 @@ def forgot_password(
     
     if not success:
         logger.error("Failed to send password reset email")
-        return templates.TemplateResponse("admin/forgot_password.html", {
+        return templates.TemplateResponse(request, "admin/forgot_password.html", {
             "request": request,
             "message": "If the account exists, reset instructions will be sent to its registered email."
         })
     
     logger.info(f"Password reset token generated for user: {user.username}")
     
-    return templates.TemplateResponse("admin/forgot_password.html", {
+    return templates.TemplateResponse(request, "admin/forgot_password.html", {
         "request": request,
         "message": "If the account exists, reset instructions will be sent to its registered email."
     })
@@ -163,7 +163,7 @@ def forgot_password(
 def reset_password_page(request: Request, token: str = None, db: Session = Depends(get_db)):
     """Reset password page"""
     if not token:
-        return templates.TemplateResponse("admin/reset_password.html", {
+        return templates.TemplateResponse(request, "admin/reset_password.html", {
             "request": request,
             "error": "Invalid reset link"
         })
@@ -171,12 +171,12 @@ def reset_password_page(request: Request, token: str = None, db: Session = Depen
     # Validate token
     is_valid, msg, user_id = validate_reset_token(token, db)
     if not is_valid:
-        return templates.TemplateResponse("admin/reset_password.html", {
+        return templates.TemplateResponse(request, "admin/reset_password.html", {
             "request": request,
             "error": msg
         })
     
-    return templates.TemplateResponse("admin/reset_password.html", {
+    return templates.TemplateResponse(request, "admin/reset_password.html", {
         "request": request,
         "token": token
     })
@@ -194,7 +194,7 @@ def reset_password(
     
     # Validate passwords match
     if new_password != confirm_password:
-        return templates.TemplateResponse("admin/reset_password.html", {
+        return templates.TemplateResponse(request, "admin/reset_password.html", {
             "request": request,
             "error": "Passwords do not match",
             "token": token
@@ -203,7 +203,7 @@ def reset_password(
     # Validate password strength
     is_valid, msg = validate_password(new_password)
     if not is_valid:
-        return templates.TemplateResponse("admin/reset_password.html", {
+        return templates.TemplateResponse(request, "admin/reset_password.html", {
             "request": request,
             "error": msg,
             "token": token
@@ -212,7 +212,7 @@ def reset_password(
     # Validate token
     is_valid, msg, user_id = validate_reset_token(token, db)
     if not is_valid:
-        return templates.TemplateResponse("admin/reset_password.html", {
+        return templates.TemplateResponse(request, "admin/reset_password.html", {
             "request": request,
             "error": msg,
             "token": token
@@ -221,7 +221,7 @@ def reset_password(
     # Update password
     user = db.query(AdminUser).filter(AdminUser.id == user_id).first()
     if not user:
-        return templates.TemplateResponse("admin/reset_password.html", {
+        return templates.TemplateResponse(request, "admin/reset_password.html", {
             "request": request,
             "error": "User not found",
             "token": token
@@ -230,7 +230,7 @@ def reset_password(
     # Atomically consume the token in the same transaction as the password change.
     if not consume_reset_token(token, db):
         db.rollback()
-        return templates.TemplateResponse("admin/reset_password.html", {
+        return templates.TemplateResponse(request, "admin/reset_password.html", {
             "request": request,
             "error": "Invalid or expired token",
             "token": token
@@ -240,7 +240,7 @@ def reset_password(
     
     logger.info(f"Password reset successful for user: {user.username}")
     
-    return templates.TemplateResponse("admin/reset_password.html", {
+    return templates.TemplateResponse(request, "admin/reset_password.html", {
         "request": request,
         "message": "Password has been reset successfully. You can now login with your new password.",
         "redirect_url": "/admin/login"
