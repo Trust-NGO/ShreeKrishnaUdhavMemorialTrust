@@ -145,10 +145,10 @@ def forgot_password(
     success = email_service.send_email(user.username, subject, html)
     
     if not success:
-        logger.error("Failed to send reset email")
+        logger.error("Failed to send password reset email")
         return templates.TemplateResponse("admin/forgot_password.html", {
             "request": request,
-            "error": "Failed to send reset email. Please try again."
+            "message": "If the account exists, reset instructions will be sent to its registered email."
         })
     
     logger.info(f"Password reset token generated for user: {user.username}")
@@ -160,7 +160,7 @@ def forgot_password(
 
 
 @router.get("/reset-password")
-def reset_password_page(request: Request, token: str = None):
+def reset_password_page(request: Request, token: str = None, db: Session = Depends(get_db)):
     """Reset password page"""
     if not token:
         return templates.TemplateResponse("admin/reset_password.html", {
@@ -210,7 +210,7 @@ def reset_password(
         })
     
     # Validate token
-    is_valid, msg, user_id = validate_reset_token(token)
+    is_valid, msg, user_id = validate_reset_token(token, db)
     if not is_valid:
         return templates.TemplateResponse("admin/reset_password.html", {
             "request": request,
