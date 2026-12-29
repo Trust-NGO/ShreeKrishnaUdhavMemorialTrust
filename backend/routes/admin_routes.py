@@ -36,7 +36,8 @@ def validate_file_upload(file: UploadFile) -> tuple:
     
     # Check file extension
     if file.filename:
-        ext = file.filename.split('.')[-1].lower()
+        safe_name = os.path.basename(file.filename.replace("\\", "/"))
+        ext = safe_name.rsplit('.', 1)[-1].lower() if '.' in safe_name else ''
         if ext not in ALLOWED_EXTENSIONS:
             return False, f"File type .{ext} not allowed. Allowed: {', '.join(ALLOWED_EXTENSIONS)}"
     
@@ -182,7 +183,7 @@ def volunteers(request: Request, db: Session = Depends(get_db)):
         "volunteers": data
     })
 
-@router.get("/volunteer/approve/{id}")
+@router.post("/volunteer/approve/{id}")
 def approve_volunteer(id: int, request: Request, db: Session = Depends(get_db)):
     admin_required(request)
     v = db.query(Volunteer).get(id)
@@ -197,7 +198,7 @@ def approve_volunteer(id: int, request: Request, db: Session = Depends(get_db)):
     return {"status": "approved"}
 
 
-@router.get("/volunteer/reject/{id}")
+@router.post("/volunteer/reject/{id}")
 def reject_volunteer(id: int, request: Request, db: Session = Depends(get_db)):
     admin_required(request)
     v = db.query(Volunteer).get(id)
@@ -245,7 +246,8 @@ def upload_document(
     
     # Save the uploaded file with UUID to prevent collisions
     ext = file.filename.split('.')[-1] if '.' in file.filename else ''
-    filename = f"{uuid4()}_{file.filename}"
+    safe_original_name = os.path.basename(file.filename.replace("\\", "/"))
+    filename = f"{uuid4()}_{safe_original_name}"
     file_path = os.path.join(UPLOAD_DIR, filename)
 
     try:
@@ -305,7 +307,8 @@ def add_event(
         return RedirectResponse("/admin/events?error=Invalid+date+format", status_code=302)
 
     # Save image with UUID to prevent collisions
-    filename = f"{uuid4()}_{image.filename}"
+    safe_original_name = os.path.basename(image.filename.replace("\\", "/"))
+    filename = f"{uuid4()}_{safe_original_name}"
     file_path = os.path.join(UPLOAD_DIR, filename)
 
     try:
@@ -469,7 +472,8 @@ async def add_team_member(
         return RedirectResponse(f"/admin/team_members?error={error_msg}", status_code=302)
     
     # Use UUID to prevent collisions
-    filename = f"{uuid4()}_{photo.filename}"
+    safe_original_name = os.path.basename(photo.filename.replace("\\", "/"))
+    filename = f"{uuid4()}_{safe_original_name}"
     file_path = os.path.join(TEAM_UPLOAD_DIR, filename)
 
     try:
