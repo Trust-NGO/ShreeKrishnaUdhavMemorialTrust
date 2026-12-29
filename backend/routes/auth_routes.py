@@ -9,6 +9,7 @@ from models import AdminUser
 from fastapi.templating import Jinja2Templates
 import logging
 import os
+from core.config import PUBLIC_BASE_URL
 
 logger = logging.getLogger(__name__)
 
@@ -69,7 +70,7 @@ def login(
     return RedirectResponse(url="/admin/dashboard", status_code=302)
 
 
-@router.get("/logout")
+@router.post("/logout")
 def logout(request: Request):
     username = request.session.get("admin", "unknown")
     request.session.clear()
@@ -123,7 +124,7 @@ def forgot_password(
     
     # Generate reset token
     token = generate_reset_token(user.id, user.username, db)
-    reset_url = f"{request.base_url}admin/reset-password?token={token}"
+    reset_url = f"{PUBLIC_BASE_URL}/admin/reset-password?token={token}"
     
     # Send email
     from services.email_service import email_service
