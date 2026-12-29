@@ -1,13 +1,10 @@
 """Standalone API endpoints extracted from main.py."""
 
-import os
-from datetime import datetime
-
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from core.config import RAZORPAY_KEY_ID, ENVIRONMENT, DB_PATH
+from core.config import RAZORPAY_KEY_ID
 from services.payment_service import create_razorpay_order
 from utils.security import generate_csrf_token
 
@@ -46,9 +43,5 @@ def get_csrf_token(request: Request):
 @router.get("/health")
 def health_check():
     """Health check endpoint."""
-    return {
-        "status": "healthy",
-        "environment": ENVIRONMENT,
-        "timestamp": os.path.getmtime(DB_PATH) if os.path.exists(DB_PATH) else None
-    }
+    return {"status": "healthy"}
 
