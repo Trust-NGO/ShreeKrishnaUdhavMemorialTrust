@@ -72,7 +72,6 @@ def login(
 
 @router.post("/logout")
 def logout(request: Request):
-    username = request.session.get("admin", "unknown")
     request.session.clear()
     logger.info("Admin logout completed")
     return RedirectResponse(url="/admin/login", status_code=302)
@@ -145,6 +144,8 @@ def forgot_password(
     success = email_service.send_email(user.username, subject, html)
     
     if not success:
+        consume_reset_token(token, db)
+        db.commit()
         logger.error("Failed to send password reset email")
         return templates.TemplateResponse(request, "admin/forgot_password.html", {
             "request": request,
