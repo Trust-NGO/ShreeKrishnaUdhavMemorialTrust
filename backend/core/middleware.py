@@ -12,7 +12,7 @@ logger = logging.getLogger(__name__)
 
 def setup_middlewares(app: FastAPI) -> None:
     """Register all application middlewares."""
-    app.add_middleware(SessionMiddleware, secret_key=SESSION_SECRET_KEY)
+    app.add_middleware(\n        SessionMiddleware,\n        secret_key=SESSION_SECRET_KEY,\n        max_age=8 * 60 * 60,\n        same_site="lax",\n        https_only=(ENVIRONMENT == "production"),\n    )
 
 
 async def error_handling_middleware(request: Request, call_next):
