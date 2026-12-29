@@ -29,8 +29,8 @@ def login_page(request: Request):
 @router.post("/login")
 def login(
     request: Request,
-    username: str = Form(...),
-    password: str = Form(...),
+    username: str = Form(..., min_length=1, max_length=255),
+    password: str = Form(..., min_length=1, max_length=72),
     db: Session = Depends(get_db)
 ):
     """Admin login with rate limiting"""
@@ -89,7 +89,7 @@ def forgot_password_page(request: Request):
 @router.post("/forgot-password")
 def forgot_password(
     request: Request,
-    email: str = Form(...),
+    email: str = Form(..., min_length=3, max_length=255),
     db: Session = Depends(get_db)
 ):
     """Send password reset email"""
@@ -185,9 +185,9 @@ def reset_password_page(request: Request, token: str = None, db: Session = Depen
 @router.post("/reset-password")
 def reset_password(
     request: Request,
-    token: str = Form(...),
-    new_password: str = Form(...),
-    confirm_password: str = Form(...),
+    token: str = Form(..., min_length=20, max_length=256),
+    new_password: str = Form(..., min_length=8, max_length=72),
+    confirm_password: str = Form(..., min_length=8, max_length=72),
     db: Session = Depends(get_db)
 ):
     """Reset password with new password"""
