@@ -7,6 +7,7 @@ from models import *
 import shutil
 import os
 import zipfile
+import warnings
 from PIL import Image
 from datetime import datetime
 from fastapi import Query
@@ -17,6 +18,7 @@ from uuid import uuid4
 
 templates = Jinja2Templates(directory="templates")
 router = APIRouter()
+Image.MAX_IMAGE_PIXELS = 20_000_000
 
 
 # ================= Session Helper =================
@@ -51,8 +53,10 @@ def validate_file_upload(file: UploadFile) -> tuple:
         header = file.file.read(16)
         file.file.seek(0)
         if ext in {"jpg", "jpeg", "png", "gif"}:
-            image = Image.open(file.file)
-            image.verify()
+            with warnings.catch_warnings():
+                warnings.simplefilter("error", Image.DecompressionBombWarning)
+                image = Image.open(file.file)
+                image.verify()
         elif ext == "pdf" and not header.startswith(b"%PDF-"):
             return False, "Invalid PDF file"
         elif ext == "doc" and not header.startswith(bytes.fromhex("D0CF11E0A1B11AE1")):
