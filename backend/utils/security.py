@@ -1,4 +1,4 @@
-"""Security utilities for rate limiting, CSRF protection, and password reset"""
+"""Security utilities for request throttling, password reset, and input validation."""
 
 from datetime import datetime, timedelta
 from typing import Dict, Tuple
@@ -27,6 +27,15 @@ def _prune_rate_limit_store(now: datetime) -> None:
         if fresh:
             login_attempts[key] = fresh
         else:
+            login_attempts.pop(key, None)
+    # Enforce a hard cap even if an attacker keeps creating fresh identifiers.
+    excess = len(login_attempts) - _MAX_RATE_LIMIT_KEYS
+    if excess > 0:
+        oldest = sorted(
+            login_attempts,
+            key=lambda key: min(login_attempts[key]) if login_attempts[key] else now,
+        )[:excess]
+        for key in oldest:
             login_attempts.pop(key, None)
 
 
@@ -148,28 +157,6 @@ def cleanup_expired_tokens(db):
     db.commit()
     if deleted:
         logger.info("Removed %s expired password reset tokens", deleted)
-
-
-# ================= CSRF PROTECTION =================
-def generate_csrf_token() -> str:
-    """Generate a CSRF token"""
-    return secrets.token_urlsafe(32)
-
-
-def verify_csrf_token(token: str, session_token: str) -> bool:
-    """Verify CSRF token matches session token"""
-    return token == session_token
-
-
-# ================= SESSION SECURITY =================
-def get_session_config():
-    """Get secure session configuration"""
-    env = os.getenv("ENVIRONMENT", "development")
-    return {
-        "secure": env == "production",  # HTTPS only in production
-        "httponly": True,  # No JavaScript access
-        "samesite": "strict"  # CSRF protection
-    }
 
 
 # ================= INPUT VALIDATION =================
