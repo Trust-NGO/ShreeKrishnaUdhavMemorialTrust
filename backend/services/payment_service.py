@@ -1,6 +1,7 @@
 """Payment service for server-verified Razorpay donations."""
 
 from datetime import datetime, timezone
+import secrets
 
 try:
     import razorpay
@@ -30,7 +31,7 @@ def create_razorpay_order(amount: int):
     order_data = {
         "amount": amount * 100,
         "currency": "INR",
-        "receipt": f"trust_{int(datetime.now(timezone.utc).timestamp())}",
+        "receipt": f"trust_{secrets.token_hex(12)}",
         "payment_capture": 1,
     }
     order = razorpay_client.order.create(data=order_data)
@@ -71,7 +72,12 @@ def verify_payment_and_save(data, db):
         raise HTTPException(status_code=400, detail="Unexpected payment currency")
     if payment.get("status") != "captured":
         raise HTTPException(status_code=400, detail="Payment has not been captured")
-    if int(payment.get("amount", -1)) <= 0 or int(payment.get("amount", -1)) != int(order.get("amount", -2)):
+    try:
+        payment_amount = int(payment.get("amount", -1))
+        order_amount = int(order.get("amount", -2))
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=400, detail="Invalid payment amount returned by provider")
+    if payment_amount <= 0 or payment_amount != order_amount:
         raise HTTPException(status_code=400, detail="Payment amount does not match the order")
 
     payment_id = data["razorpay_payment_id"]
@@ -98,7 +104,7 @@ def verify_payment_and_save(data, db):
     donation = Donation(
         donor_name=donor_name,
         donor_email=donor_email,
-        amount=int(payment["amount"]) / 100,
+        amount=payment_amount / 100,
         transaction_id=payment_id,
         payment_status="paid",
         purpose="General Donation",
