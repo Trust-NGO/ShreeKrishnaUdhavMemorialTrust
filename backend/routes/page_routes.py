@@ -200,21 +200,29 @@ def submit_volunteer(
     first_name: str = Form(..., min_length=1, max_length=255),
     last_name: str = Form(..., min_length=1, max_length=255),
     email: EmailStr = Form(...),
-    phone: str = Form(...),
-    date_of_birth: str = Form(""),
-    address: str = Form(""),
-    education: str = Form(""),
-    skills: str = Form(""),
-    preferred_area: str = Form(...),
-    availability: str = Form("4-8"),
-    motivation: str = Form(""),
+    phone: str = Form(..., min_length=7, max_length=20),
+    date_of_birth: str = Form("", max_length=20),
+    address: str = Form("", max_length=2000),
+    education: str = Form("", max_length=255),
+    skills: str = Form("", max_length=2000),
+    preferred_area: str = Form(..., min_length=2, max_length=255),
+    availability: str = Form("4-8", max_length=100),
+    motivation: str = Form("", max_length=5000),
     db: Session = Depends(get_db)
 ):
     """Submit volunteer application"""
     try:
         
         name = f"{first_name.strip()} {last_name.strip()}"
-        
+        recent_applications = db.query(Volunteer).filter(
+            and_(
+                Volunteer.email == email,
+                Volunteer.created_at > datetime.utcnow() - timedelta(minutes=10)
+            )
+        ).count()
+        if recent_applications >= 3:
+            raise HTTPException(status_code=429, detail="Too many applications. Please try again later.")
+
         # Create volunteer record
         new_volunteer = Volunteer(
             name=name,
