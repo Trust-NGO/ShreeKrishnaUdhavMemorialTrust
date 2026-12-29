@@ -35,7 +35,9 @@ def login(
     """Admin login with rate limiting"""
     
     # ================= RATE LIMITING =================
-    is_allowed, message = check_rate_limit(username)
+    client_ip = request.client.host if request.client else "unknown"
+    rate_key = f"{username.strip().lower()}:{client_ip}"
+    is_allowed, message = check_rate_limit(rate_key)
     if not is_allowed:
         logger.warning(f"Rate limit exceeded for {username}")
         return templates.TemplateResponse("admin/login.html", {
@@ -49,7 +51,7 @@ def login(
 
     # ❌ INVALID LOGIN
     if not user or not verify_password(password, user.password):
-        record_failed_attempt(username)
+        record_failed_attempt(rate_key)
         logger.warning(f"Invalid credentials for {username}")
         return templates.TemplateResponse("admin/login.html", {
             "request": request,
@@ -57,7 +59,8 @@ def login(
         })
 
     # ✅ SUCCESS LOGIN
-    clear_attempts(username)
+    clear_attempts(rate_key)
+    request.session.clear()
     request.session["admin"] = user.username
     request.session["admin_id"] = user.id
     request.session["admin_role"] = user.role
