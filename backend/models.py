@@ -72,6 +72,7 @@ class Donation(Base):
     payment_status = Column(String, default="pending")
     purpose = Column(String, default="General Donation")
     receipt_no = Column(String, unique=True, index=True)
+    receipt_token = Column(String(64), unique=True, index=True, nullable=True)
     created_at = Column(DateTime, default=func.now())
     updated_at = Column(DateTime, default=func.now(), onupdate=func.now())
 
