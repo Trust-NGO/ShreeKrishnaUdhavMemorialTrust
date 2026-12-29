@@ -80,6 +80,7 @@ def generate_reset_token(user_id: int, user_email: str, db) -> str:
     """Create a one-time reset token; persist only its SHA-256 hash."""
     from models import PasswordResetToken
 
+    cleanup_expired_tokens(db)
     token = secrets.token_urlsafe(32)
     db.query(PasswordResetToken).filter(
         PasswordResetToken.user_id == user_id,
