@@ -2,7 +2,7 @@
 
 from html import escape
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy.orm import Session
 
@@ -10,6 +10,7 @@ from database import get_db
 from services.payment_service import verify_payment_and_save
 from services.email_service import email_service
 from core.config import PUBLIC_BASE_URL
+from utils.security import consume_rate_limit
 
 import logging
 
@@ -26,8 +27,12 @@ class PaymentVerificationData(BaseModel):
 
 
 @router.post("/verify-payment")
-def verify_payment(payment_data: PaymentVerificationData, db: Session = Depends(get_db)):
+def verify_payment(payment_data: PaymentVerificationData, request: Request, db: Session = Depends(get_db)):
     """Verify a donation against Razorpay's server-side order/payment records."""
+    client_ip = request.client.host if request.client else "unknown"
+    allowed, _ = consume_rate_limit(f"verify-payment:{client_ip}", max_attempts=20, window=600)
+    if not allowed:
+        raise HTTPException(status_code=429, detail="Too many payment verification requests")
     try:
         result = verify_payment_and_save(payment_data.model_dump(), db)
 
