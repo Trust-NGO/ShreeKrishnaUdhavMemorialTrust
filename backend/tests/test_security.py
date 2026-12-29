@@ -244,3 +244,22 @@ def test_live_asgi_routes_render_and_enforce_admin_origin():
             assert missing_receipt.status_code == 404
 
     asyncio.run(exercise())
+
+
+def test_receipt_token_migration_is_additive_and_idempotent(monkeypatch):
+    from sqlalchemy import create_engine, text, inspect
+    import database
+
+    engine = create_engine("sqlite://")
+    try:
+        with engine.begin() as connection:
+            connection.execute(text("CREATE TABLE donations (id INTEGER PRIMARY KEY)"))
+        monkeypatch.setattr(database, "engine", engine)
+        database.migrate_db()
+        database.migrate_db()
+        columns = {column["name"] for column in inspect(engine).get_columns("donations")}
+        indexes = {index["name"] for index in inspect(engine).get_indexes("donations")}
+        assert "receipt_token" in columns
+        assert "ix_donations_receipt_token" in indexes
+    finally:
+        engine.dispose()
