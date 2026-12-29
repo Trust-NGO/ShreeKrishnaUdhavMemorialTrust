@@ -113,7 +113,7 @@ def forgot_password(
         })
     
     # Generate reset token
-    token = generate_reset_token(user.id, user.username)
+    token = generate_reset_token(user.id, user.username, db)
     reset_url = f"{request.base_url}admin/reset-password?token={token}"
     
     # Send email
@@ -159,7 +159,7 @@ def reset_password_page(request: Request, token: str = None):
         })
     
     # Validate token
-    is_valid, msg, user_id = validate_reset_token(token)
+    is_valid, msg, user_id = validate_reset_token(token, db)
     if not is_valid:
         return templates.TemplateResponse("admin/reset_password.html", {
             "request": request,
@@ -221,7 +221,7 @@ def reset_password(
     db.commit()
     
     # Mark token as used
-    mark_reset_token_used(token)
+    mark_reset_token_used(token, db)
     
     logger.info(f"Password reset successful for user: {user.username}")
     
