@@ -1,6 +1,5 @@
 from sqlalchemy import create_engine, inspect, text
-from sqlalchemy.ext.declarative import declarative_base
-from sqlalchemy.orm import sessionmaker
+from sqlalchemy.orm import declarative_base, sessionmaker
 import os
 
 # Get the backend directory
@@ -45,6 +44,17 @@ def migrate_db():
                 conn.execute(text("ALTER TABLE contacts ADD COLUMN phone VARCHAR(20)"))
                 conn.commit()
     
+    # Donations: add private receipt token for non-guessable receipt URLs.
+    if inspector.has_table("donations"):
+        cols = [c['name'] for c in inspector.get_columns('donations')]
+        if 'receipt_token' not in cols:
+            with engine.connect() as conn:
+                conn.execute(text("ALTER TABLE donations ADD COLUMN receipt_token VARCHAR(64)"))
+                conn.commit()
+        with engine.connect() as conn:
+            conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_donations_receipt_token ON donations (receipt_token)"))
+            conn.commit()
+
     # Volunteers: add new columns if missing
     if inspector.has_table("volunteers"):
         cols = [c['name'] for c in inspector.get_columns('volunteers')]

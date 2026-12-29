@@ -21,7 +21,7 @@ router = APIRouter()
 def get_admin_from_session(request: Request):
     """Extract admin username and ID from session"""
     admin_username = request.session.get("admin", "unknown")
-    admin_id = request.session.get("admin_id", 1)  # Default to 1 if not found
+    admin_id = request.session.get("admin_id")
     return admin_username, admin_id
 
 
@@ -30,24 +30,43 @@ ALLOWED_EXTENSIONS = {'jpg', 'jpeg', 'png', 'gif', 'pdf', 'doc', 'docx', 'txt'}
 MAX_FILE_SIZE = 10 * 1024 * 1024  # 10MB
 
 def validate_file_upload(file: UploadFile) -> tuple:
-    """Validate file upload - returns (is_valid, error_message)"""
-    if not file:
-        return True, None
-    
-    # Check file extension
-    if file.filename:
-        ext = file.filename.split('.')[-1].lower()
-        if ext not in ALLOWED_EXTENSIONS:
-            return False, f"File type .{ext} not allowed. Allowed: {', '.join(ALLOWED_EXTENSIONS)}"
-    
-    # Check file size
-    if file.file:
+    """Validate extension, size and basic file signature before saving."""
+    if not file or not file.filename:
+        return False, "A file is required"
+
+    safe_name = os.path.basename(file.filename.replace("\\", "/"))
+    ext = safe_name.rsplit(".", 1)[-1].lower() if "." in safe_name else ""
+    if ext not in ALLOWED_EXTENSIONS:
+        return False, f"File type .{ext} not allowed"
+
+    try:
         file.file.seek(0, os.SEEK_END)
         size = file.file.tell()
         file.file.seek(0)
         if size > MAX_FILE_SIZE:
-            return False, f"File size exceeds {MAX_FILE_SIZE / (1024 * 1024):.1f}MB limit"
-    
+            return False, "File size exceeds 10MB limit"
+
+        header = file.file.read(16)
+        file.file.seek(0)
+        if ext in {"jpg", "jpeg"} and not header.startswith(b"\xff\xd8\xff"):
+            return False, "Invalid JPEG image"
+        elif ext == "png" and not header.startswith(b"\x89PNG\r\n\x1a\n"):
+            return False, "Invalid PNG image"
+        elif ext == "gif" and not header.startswith((b"GIF87a", b"GIF89a")):
+            return False, "Invalid GIF image"
+        elif ext == "pdf" and not header.startswith(b"%PDF-"):
+            return False, "Invalid PDF file"
+        elif ext == "doc" and not header.startswith(bytes.fromhex("D0CF11E0A1B11AE1")):
+            return False, "Invalid DOC file"
+        elif ext == "docx" and not zipfile.is_zipfile(file.file):
+            return False, "Invalid DOCX file"
+        elif ext == "txt" and b"\x00" in header:
+            return False, "Invalid text file"
+        file.file.seek(0)
+    except Exception:
+        file.file.seek(0)
+        return False, "File content could not be validated"
+
     return True, None
 
 
@@ -75,9 +94,7 @@ def log_audit_action(db: Session, action: str, action_details: str, user: str, u
 
 @router.get("/dashboard")
 def dashboard(request: Request, db: Session = Depends(get_db)):
-    print("Redirecting to homepage")
     admin_required(request)
-    print("Admin accessed dashboard")
     # ================= KPI COUNTS =================
     total_donation = db.query(Donation).count()
     total_contacts = db.query(Contact).count()
@@ -95,8 +112,7 @@ def dashboard(request: Request, db: Session = Depends(get_db)):
         .limit(5)
         .all()
     )
-    print("Recent Donations:", recent_donations)
-    return templates.TemplateResponse("admin/dashboard.html", {
+    return templates.TemplateResponse(request, "admin/dashboard.html", {
         "request": request,
         "donations": total_donation,
         "contacts": total_contacts,
@@ -117,7 +133,7 @@ def donations(request: Request, db: Session = Depends(get_db), page: int = Query
 
     total_pages = (total_donations + page_size - 1) // page_size  # Calculate total pages
 
-    return templates.TemplateResponse("admin/donations.html", {
+    return templates.TemplateResponse(request, "admin/donations.html", {
         "request": request,
         "donations": donations,
         "page": page,
@@ -138,7 +154,7 @@ def contacts(request: Request, db: Session = Depends(get_db), page: int = Query(
     
     total_pages = (total_contacts + page_size - 1) // page_size
 
-    return templates.TemplateResponse("admin/contacts.html", {
+    return templates.TemplateResponse(request, "admin/contacts.html", {
         "request": request,
         "contacts": data,
         "page": page,
@@ -177,12 +193,12 @@ def volunteers(request: Request, db: Session = Depends(get_db)):
     admin_required(request)
     data = db.query(Volunteer).all()
 
-    return templates.TemplateResponse("admin/volunteers.html", {
+    return templates.TemplateResponse(request, "admin/volunteers.html", {
         "request": request,
         "volunteers": data
     })
 
-@router.get("/volunteer/approve/{id}")
+@router.post("/volunteer/approve/{id}")
 def approve_volunteer(id: int, request: Request, db: Session = Depends(get_db)):
     admin_required(request)
     v = db.query(Volunteer).get(id)
@@ -197,7 +213,7 @@ def approve_volunteer(id: int, request: Request, db: Session = Depends(get_db)):
     return {"status": "approved"}
 
 
-@router.get("/volunteer/reject/{id}")
+@router.post("/volunteer/reject/{id}")
 def reject_volunteer(id: int, request: Request, db: Session = Depends(get_db)):
     admin_required(request)
     v = db.query(Volunteer).get(id)
@@ -217,7 +233,7 @@ def documents(request: Request, db: Session = Depends(get_db)):
     admin_required(request)
     data = db.query(Document).all()
 
-    return templates.TemplateResponse("admin/documents.html", {
+    return templates.TemplateResponse(request, "admin/documents.html", {
         "request": request,
         "documents": data
     })
@@ -245,7 +261,8 @@ def upload_document(
     
     # Save the uploaded file with UUID to prevent collisions
     ext = file.filename.split('.')[-1] if '.' in file.filename else ''
-    filename = f"{uuid4()}_{file.filename}"
+    safe_original_name = os.path.basename(file.filename.replace("\\", "/"))
+    filename = f"{uuid4()}_{safe_original_name}"
     file_path = os.path.join(UPLOAD_DIR, filename)
 
     try:
@@ -305,7 +322,8 @@ def add_event(
         return RedirectResponse("/admin/events?error=Invalid+date+format", status_code=302)
 
     # Save image with UUID to prevent collisions
-    filename = f"{uuid4()}_{image.filename}"
+    safe_original_name = os.path.basename(image.filename.replace("\\", "/"))
+    filename = f"{uuid4()}_{safe_original_name}"
     file_path = os.path.join(UPLOAD_DIR, filename)
 
     try:
@@ -336,7 +354,7 @@ def add_event(
 
     return RedirectResponse("/admin/events", status_code=302)
 # ================= DELETE EVENT =================
-@router.get("/events/delete/{id}")
+@router.post("/events/delete/{id}")
 def delete_event(id: int, request: Request, db: Session = Depends(get_db)):
     admin_required(request)
     
@@ -360,6 +378,7 @@ def events_page(
     page: int = Query(1, ge=1),
     limit: int = 6
 ):
+    admin_required(request)
     total = db.query(Event).count()
 
     events = (
@@ -372,7 +391,7 @@ def events_page(
 
     total_pages = ceil(total / limit)
 
-    return templates.TemplateResponse("admin/events.html", {
+    return templates.TemplateResponse(request, "admin/events.html", {
         "request": request,
         "events": events,
         "page": page,
@@ -424,7 +443,7 @@ def audit(
     total_logs = db.query(AuditLog).count()
     total_pages = (total_logs + page_size - 1) // page_size
     
-    return templates.TemplateResponse("admin/audit.html", {
+    return templates.TemplateResponse(request, "admin/audit.html", {
         "request": request,
         "logs": logs,
         "page": page,
@@ -437,11 +456,12 @@ def audit(
 
 @router.get("/team_members")
 async def get_team_members(request: Request, db: Session = Depends(get_db)):
+    admin_required(request)
     # Fetch all team members from the database
     team_members = db.query(TeamMember).all()
     
     # Ensure that team_members is not empty or None before passing to the template
-    return templates.TemplateResponse("admin/team_members.html", {
+    return templates.TemplateResponse(request, "admin/team_members.html", {
         "request": request,
         "team_members": team_members
     })
@@ -467,7 +487,8 @@ async def add_team_member(
         return RedirectResponse(f"/admin/team_members?error={error_msg}", status_code=302)
     
     # Use UUID to prevent collisions
-    filename = f"{uuid4()}_{photo.filename}"
+    safe_original_name = os.path.basename(photo.filename.replace("\\", "/"))
+    filename = f"{uuid4()}_{safe_original_name}"
     file_path = os.path.join(TEAM_UPLOAD_DIR, filename)
 
     try:
@@ -524,7 +545,8 @@ async def edit_team_member(
             return RedirectResponse(f"/admin/team_members?error={error_msg}", status_code=302)
         
         # Use UUID to prevent collisions
-        filename = f"{uuid4()}_{photo.filename}"
+        safe_original_name = os.path.basename(photo.filename.replace("\\", "/"))
+        filename = f"{uuid4()}_{safe_original_name}"
         file_path = os.path.join(TEAM_UPLOAD_DIR, filename)
 
         try:

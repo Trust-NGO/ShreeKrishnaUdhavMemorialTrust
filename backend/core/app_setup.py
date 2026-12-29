@@ -15,5 +15,4 @@ def setup_static_files(app: FastAPI) -> None:
 
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
     app.mount("/uploads", StaticFiles(directory=UPLOADS_DIR), name="uploads")
-    app.mount("/receipts", StaticFiles(directory=RECEIPTS_DIR), name="receipts")
 

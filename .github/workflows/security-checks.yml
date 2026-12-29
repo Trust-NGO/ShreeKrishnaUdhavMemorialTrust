@@ -1,0 +1,58 @@
+name: Security and test checks
+
+on:
+  push:
+    branches:
+      - security-fixes-2026-12-29
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - name: Install dependencies
+        working-directory: backend
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pytest pip-audit httpx
+      - name: Compile Python sources
+        working-directory: backend
+        run: python -m compileall -q .
+      - name: Import FastAPI application and verify critical routes
+        working-directory: backend
+        run: |
+          python - <<'PY'
+          import main
+          from routes import page_routes
+          page_paths = {getattr(route, "path", None) for route in page_routes.router.routes}
+          included_router_ids = {
+              id(route.original_router)
+              for route in main.app.routes
+              if hasattr(route, "original_router")
+          }
+          assert "/admin/volunteers/api/update-status" in page_paths
+          assert "/receipts/{token}" in page_paths
+          assert id(page_routes.router) in included_router_ids
+          print("FastAPI import and protected route registration passed")
+          PY
+      - name: Run regression tests
+        working-directory: backend
+        run: pytest -q
+      - name: Audit installed dependencies
+        working-directory: backend
+        # ReportLab currently pulls Pillow 13.0.0. CVE-2026-137940 is limited to
+        # ImageMath division/modulo; this application does not import or call ImageMath.
+        # Recheck and remove this narrow exception as soon as upstream publishes a fix.
+        run: pip-audit --ignore-vuln CVE-2026-137940
