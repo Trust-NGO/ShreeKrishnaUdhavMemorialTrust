@@ -35,16 +35,20 @@ def check_rate_limit(identifier: str, max_attempts: int = MAX_LOGIN_ATTEMPTS, wi
     if len(login_attempts[identifier]) >= max_attempts:
         return False, f"Too many attempts. Try again in {window // 60} minutes."
     
-    # Record this attempt
-    login_attempts[identifier].append(now)
+    # Failed attempts are recorded by record_failed_attempt only.
     return True, "OK"
 
 
 def record_failed_attempt(identifier: str):
     """Record a failed login attempt"""
+    now = datetime.now()
     if identifier not in login_attempts:
         login_attempts[identifier] = []
-    login_attempts[identifier].append(datetime.now())
+    login_attempts[identifier] = [
+        timestamp for timestamp in login_attempts[identifier]
+        if (now - timestamp).total_seconds() < LOGIN_ATTEMPT_WINDOW
+    ]
+    login_attempts[identifier].append(now)
     logger.warning(f"Failed login attempt for {identifier}")
 
 
@@ -161,6 +165,8 @@ def validate_password(password: str) -> Tuple[bool, str]:
     
     if not (has_upper and has_lower and has_digit):
         return False, "Password must contain uppercase, lowercase, and numbers"
+    if not has_special:
+        return False, "Password must contain at least one special character"
     
     return True, "Valid password"
 
