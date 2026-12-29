@@ -114,7 +114,7 @@ def dashboard(request: Request, db: Session = Depends(get_db)):
         .all()
     )
     print("Recent Donations:", recent_donations)
-    return templates.TemplateResponse("admin/dashboard.html", {
+    return templates.TemplateResponse(request, "admin/dashboard.html", {
         "request": request,
         "donations": total_donation,
         "contacts": total_contacts,
@@ -135,7 +135,7 @@ def donations(request: Request, db: Session = Depends(get_db), page: int = Query
 
     total_pages = (total_donations + page_size - 1) // page_size  # Calculate total pages
 
-    return templates.TemplateResponse("admin/donations.html", {
+    return templates.TemplateResponse(request, "admin/donations.html", {
         "request": request,
         "donations": donations,
         "page": page,
@@ -156,7 +156,7 @@ def contacts(request: Request, db: Session = Depends(get_db), page: int = Query(
     
     total_pages = (total_contacts + page_size - 1) // page_size
 
-    return templates.TemplateResponse("admin/contacts.html", {
+    return templates.TemplateResponse(request, "admin/contacts.html", {
         "request": request,
         "contacts": data,
         "page": page,
@@ -195,7 +195,7 @@ def volunteers(request: Request, db: Session = Depends(get_db)):
     admin_required(request)
     data = db.query(Volunteer).all()
 
-    return templates.TemplateResponse("admin/volunteers.html", {
+    return templates.TemplateResponse(request, "admin/volunteers.html", {
         "request": request,
         "volunteers": data
     })
@@ -235,7 +235,7 @@ def documents(request: Request, db: Session = Depends(get_db)):
     admin_required(request)
     data = db.query(Document).all()
 
-    return templates.TemplateResponse("admin/documents.html", {
+    return templates.TemplateResponse(request, "admin/documents.html", {
         "request": request,
         "documents": data
     })
@@ -393,7 +393,7 @@ def events_page(
 
     total_pages = ceil(total / limit)
 
-    return templates.TemplateResponse("admin/events.html", {
+    return templates.TemplateResponse(request, "admin/events.html", {
         "request": request,
         "events": events,
         "page": page,
@@ -445,7 +445,7 @@ def audit(
     total_logs = db.query(AuditLog).count()
     total_pages = (total_logs + page_size - 1) // page_size
     
-    return templates.TemplateResponse("admin/audit.html", {
+    return templates.TemplateResponse(request, "admin/audit.html", {
         "request": request,
         "logs": logs,
         "page": page,
@@ -463,7 +463,7 @@ async def get_team_members(request: Request, db: Session = Depends(get_db)):
     team_members = db.query(TeamMember).all()
     
     # Ensure that team_members is not empty or None before passing to the template
-    return templates.TemplateResponse("admin/team_members.html", {
+    return templates.TemplateResponse(request, "admin/team_members.html", {
         "request": request,
         "team_members": team_members
     })
