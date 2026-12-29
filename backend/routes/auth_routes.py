@@ -2,7 +2,7 @@ from utils.auth_guard import verify_password, hash_password
 from fastapi import APIRouter, Request, Form, Depends, HTTPException
 from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
-from utils.security import check_rate_limit, record_failed_attempt, clear_attempts, generate_reset_token, validate_reset_token, mark_reset_token_used, validate_email, validate_password
+from utils.security import check_rate_limit, consume_rate_limit, record_failed_attempt, clear_attempts, generate_reset_token, validate_reset_token, mark_reset_token_used, validate_email, validate_password
 
 from database import get_db
 from models import AdminUser
@@ -93,6 +93,15 @@ def forgot_password(
 ):
     """Send password reset email"""
     
+    # Throttle reset requests by account and source IP.
+    client_ip = request.client.host if request.client else "unknown"
+    allowed, _ = consume_rate_limit(f"reset:{email.strip().lower()}:{client_ip}", max_attempts=3, window=600)
+    if not allowed:
+        return templates.TemplateResponse("admin/forgot_password.html", {
+            "request": request,
+            "message": "If the account exists, reset instructions will be sent to its registered email."
+        }, status_code=200)
+
     # Validate email format
     is_valid, msg = validate_email(email)
     if not is_valid:
@@ -109,7 +118,7 @@ def forgot_password(
         logger.warning(f"Password reset request for non-existent user: {email}")
         return templates.TemplateResponse("admin/forgot_password.html", {
             "request": request,
-            "message": "If the email exists, you will receive a password reset link"
+            "message": "If the account exists, reset instructions will be sent to its registered email."
         })
     
     # Generate reset token
@@ -145,7 +154,7 @@ def forgot_password(
     
     return templates.TemplateResponse("admin/forgot_password.html", {
         "request": request,
-        "message": "Password reset link has been sent to your email"
+        "message": "If the account exists, reset instructions will be sent to its registered email."
     })
 
 
