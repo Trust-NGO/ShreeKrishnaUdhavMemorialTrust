@@ -19,7 +19,7 @@ def create_admin():
             if ENVIRONMENT == "production":
                 raise ValueError("ADMIN_PASSWORD must be set in production!")
             # For dev/testing only - generate secure random password
-            password = secrets.token_urlsafe(16)
+            password = secrets.token_urlsafe(16) + "!Aa1"
             print(f"Temporary development admin password: {password}")
 
         # Check if admin already exists
