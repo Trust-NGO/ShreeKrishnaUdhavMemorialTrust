@@ -141,7 +141,7 @@ def submit_contact(
         ).count()
         
         if recent_contacts >= 3:
-            logger.warning(f"Rate limit exceeded for contact form from {email}")
+            logger.warning("Contact form rate limit exceeded")
             raise HTTPException(status_code=429, detail="Too many submissions. Please try again later.")
         
         # Create contact record
@@ -186,7 +186,7 @@ def submit_contact(
         if not success:
             logger.error("Failed to send acknowledgment email")
         
-        logger.info(f"Contact form submitted by {name} ({email})")
+        logger.info("Contact form submitted")
         return RedirectResponse("/contact?success=1", status_code=303)
 
     except HTTPException:
@@ -279,7 +279,7 @@ def submit_volunteer(
         if not success:
             logger.error("Failed to send volunteer acknowledgment email")
         
-        logger.info(f"Volunteer application submitted: {name} ({email})")
+        logger.info("Volunteer application submitted")
         return RedirectResponse(url="/volunteer?success=1", status_code=303)
 
     except HTTPException:
