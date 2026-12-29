@@ -19,12 +19,15 @@ Add the following environment variables to .env:
 
 import os
 import smtplib
+import logging
+from html import escape
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 from typing import Optional, List
 from dotenv import load_dotenv
 
 load_dotenv()
+logger = logging.getLogger(__name__)
 
 
 class EmailService:
@@ -67,7 +70,7 @@ class EmailService:
             else:
                 return self._send_via_smtp(to_email, subject, html_content, text_content, cc, bcc)
         except Exception as e:
-            print(f"❌ Email send failed: {str(e)}")
+            logger.error("Email delivery failed")
             return False
     
     def _send_via_smtp(
@@ -81,7 +84,7 @@ class EmailService:
     ) -> bool:
         """Send email via SMTP (Gmail, etc.)"""
         if not self.sender_email or not self.sender_password:
-            print("❌ SMTP credentials not configured")
+            logger.error("SMTP credentials not configured")
             return False
         
         try:
@@ -112,11 +115,11 @@ class EmailService:
                 
                 server.sendmail(self.sender_email, recipients, msg.as_string())
             
-            print(f"✅ Email sent to {to_email}")
+            logger.info("Email delivered successfully")
             return True
             
         except Exception as e:
-            print(f"❌ SMTP error: {str(e)}")
+            logger.error("SMTP delivery failed")
             return False
     
     def _send_via_sendgrid(
@@ -128,7 +131,7 @@ class EmailService:
     ) -> bool:
         """Send email via SendGrid API"""
         if not self.sendgrid_api_key:
-            print("❌ SendGrid API key not configured")
+            logger.error("SendGrid API key not configured")
             return False
         
         try:
@@ -146,14 +149,14 @@ class EmailService:
             sg = SendGridAPIClient(self.sendgrid_api_key)
             response = sg.send(message)
             
-            print(f"✅ Email sent to {to_email} via SendGrid")
+            logger.info("Email delivered through SendGrid")
             return response.status_code in [200, 201, 202]
             
         except ImportError:
-            print("❌ SendGrid not installed. Install with: pip install sendgrid")
+            logger.error("SendGrid package is not installed")
             return False
         except Exception as e:
-            print(f"❌ SendGrid error: {str(e)}")
+            logger.error("SendGrid delivery failed")
             return False
     
     @staticmethod
@@ -166,11 +169,11 @@ class EmailService:
             <body style="font-family: Arial, sans-serif;">
                 <div style="max-width: 600px; margin: 0 auto;">
                     <h2>Thank You for Your Support!</h2>
-                    <p>Dear {donor_name},</p>
+                    <p>Dear {escape(donor_name)},</p>
                     <p>We have successfully received your generous donation of <strong>₹{amount}</strong>.</p>
                     <p>Your contribution will help us create positive change in our community.</p>
                     <p>
-                        <a href="{receipt_url}" style="background-color: #007bff; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px;">
+                        <a href="{escape(receipt_url, quote=True)}" style="background-color: #007bff; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px;">
                             Download Receipt
                         </a>
                     </p>
@@ -216,13 +219,13 @@ class EmailService:
         <html>
             <body style="font-family: Arial, sans-serif;">
                 <div style="max-width: 600px; margin: 0 auto;">
-                    <h2>Hello {volunteer_name},</h2>
+                    <h2>Hello {escape(volunteer_name)},</h2>
                     <div style="background-color: {color}; padding: 20px; border-radius: 5px; margin: 20px 0;">
                         <p style="margin: 0; color: white; font-size: 18px; font-weight: bold;">
                             Application Status: {status.upper()}
                         </p>
                     </div>
-                    <p>{message}</p>
+                    <p>{escape(message)}</p>
                     <p style="margin-top: 30px; color: #666;">
                         Best regards,<br>
                         <strong>Shri Krishna Udhav Memorial Trust</strong>
@@ -255,7 +258,7 @@ class EmailService:
             <body style="font-family: Arial, sans-serif;">
                 <div style="max-width: 600px; margin: 0 auto;">
                     <h2>Thank You for Reaching Out!</h2>
-                    <p>Dear {contact_name},</p>
+                    <p>Dear {escape(contact_name)},</p>
                     <p>We have received your message and will get back to you soon.</p>
                     <div style="background-color: #f5f5f5; padding: 15px; border-radius: 5px; margin: 20px 0;">
                         <p><strong>Your Message:</strong></p>
