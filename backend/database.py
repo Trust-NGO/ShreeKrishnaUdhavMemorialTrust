@@ -45,6 +45,14 @@ def migrate_db():
                 conn.execute(text("ALTER TABLE contacts ADD COLUMN phone VARCHAR(20)"))
                 conn.commit()
     
+    # Donations: add private receipt token for non-guessable receipt URLs.
+    if inspector.has_table("donations"):
+        cols = [c['name'] for c in inspector.get_columns('donations')]
+        if 'receipt_token' not in cols:
+            with engine.connect() as conn:
+                conn.execute(text("ALTER TABLE donations ADD COLUMN receipt_token VARCHAR(64)"))
+                conn.commit()
+
     # Volunteers: add new columns if missing
     if inspector.has_table("volunteers"):
         cols = [c['name'] for c in inspector.get_columns('volunteers')]
