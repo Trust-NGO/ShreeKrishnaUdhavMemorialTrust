@@ -18,8 +18,7 @@ def create_admin():
                 raise ValueError("ADMIN_PASSWORD must be set in production!")
             # For dev/testing only - generate secure random password
             password = secrets.token_urlsafe(16)
-            print(f"⚠️  Generated temporary admin password: {password}")
-            print("Please set ADMIN_PASSWORD environment variable for production")
+            print("A temporary development admin password was generated. Set ADMIN_PASSWORD in your local environment before login.")
 
         # Check if admin already exists
         existing = db.query(AdminUser).filter(
@@ -43,7 +42,7 @@ def create_admin():
         db.commit()
 
         print("✅ Admin created successfully")
-        print("Username:", username, "Password:", password)
+        print("Admin username configured:", username)
 
     finally:
         db.close()
