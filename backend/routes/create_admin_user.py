@@ -3,6 +3,7 @@ import secrets
 from database import SessionLocal
 from models import AdminUser
 from utils.auth_guard import hash_password
+from core.config import ENVIRONMENT
 
 
 def create_admin():
@@ -14,7 +15,7 @@ def create_admin():
         password = os.getenv("ADMIN_PASSWORD")
         
         if not password:
-            if os.getenv("ENVIRONMENT") == "production":
+            if ENVIRONMENT == "production":
                 raise ValueError("ADMIN_PASSWORD must be set in production!")
             # For dev/testing only - generate secure random password
             password = secrets.token_urlsafe(16)
