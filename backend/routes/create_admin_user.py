@@ -4,6 +4,7 @@ from database import SessionLocal
 from models import AdminUser
 from utils.auth_guard import hash_password
 from core.config import ENVIRONMENT
+from utils.security import validate_password
 
 
 def create_admin():
@@ -29,6 +30,10 @@ def create_admin():
         if existing:
             print("⚠ Admin already exists")
             return
+
+        is_valid, reason = validate_password(password)
+        if not is_valid:
+            raise ValueError(f"ADMIN_PASSWORD does not meet the required password policy: {reason}")
 
         # Hash password safely
         hashed_password = hash_password(password)
