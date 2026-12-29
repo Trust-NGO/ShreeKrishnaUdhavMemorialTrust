@@ -36,6 +36,7 @@ jobs:
           python - <<'PY'
           import main
           paths = {getattr(route, "path", None) for route in main.app.routes}
+          print("Registered routes:", sorted(str(path) for path in paths if path))
           assert "/admin/volunteers/api/update-status" in paths
           assert "/receipts/{token}" in paths
           print("FastAPI application import and critical route checks passed")
