@@ -38,8 +38,10 @@ def login(
     # ================= RATE LIMITING =================
     client_ip = request.client.host if request.client else "unknown"
     rate_key = f"{username.strip().lower()}:{client_ip}"
+    ip_allowed, _ = consume_rate_limit(f"login-ip:{client_ip}", max_attempts=20, window=600)
+    account_allowed, _ = consume_rate_limit(f"login-account:{username.strip().lower()}", max_attempts=10, window=600)
     is_allowed, message = check_rate_limit(rate_key)
-    if not is_allowed:
+    if not ip_allowed or not account_allowed or not is_allowed:
         logger.warning("Admin login rate limit exceeded")
         return templates.TemplateResponse(request, "admin/login.html", {
             "request": request,
