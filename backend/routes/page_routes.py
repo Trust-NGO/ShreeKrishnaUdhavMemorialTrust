@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Request, Depends, Form, HTTPException
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, FileResponse
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 from pydantic import EmailStr, validator
@@ -9,7 +9,7 @@ import logging
 import os
 
 from database import get_db
-from models import Event, News, TeamMember, Project, GalleryImage, Contact, Volunteer
+from models import Event, News, TeamMember, Project, GalleryImage, Contact, Volunteer, Donation
 from services.email_service import email_service
 from utils.auth_guard import admin_required
 from utils.security import consume_rate_limit
