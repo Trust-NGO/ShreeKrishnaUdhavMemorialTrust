@@ -202,3 +202,45 @@ def test_receipt_qr_flowable_renders_without_image_dependencies():
     flowable.drawOn(pdf, 0, 0)
     pdf.save()
     assert buffer.getvalue().startswith(b"%PDF")
+
+
+def test_live_asgi_routes_render_and_enforce_admin_origin():
+    import asyncio
+    import httpx
+    import main
+
+    async def exercise():
+        transport = httpx.ASGITransport(app=main.app)
+        async with httpx.AsyncClient(
+            transport=transport,
+            base_url="https://shrikrishnaudhavmemorialtrust.org",
+        ) as client:
+            about = await client.get("/about")
+            assert about.status_code == 200
+            assert "About" in about.text
+
+            login_page = await client.get("/admin/login")
+            assert login_page.status_code == 200
+
+            dashboard = await client.get("/admin/dashboard")
+            assert dashboard.status_code == 401
+
+            cross_origin = await client.post(
+                "/admin/events/delete/999",
+                headers={"Origin": "https://attacker.example"},
+            )
+            assert cross_origin.status_code == 403
+
+            same_origin_unauthenticated = await client.post(
+                "/admin/events/delete/999",
+                headers={"Origin": "https://shrikrishnaudhavmemorialtrust.org"},
+            )
+            assert same_origin_unauthenticated.status_code == 401
+
+            health = await client.get("/api/health")
+            assert health.status_code == 200
+
+            missing_receipt = await client.get("/receipts/not-a-valid-token")
+            assert missing_receipt.status_code == 404
+
+    asyncio.run(exercise())
