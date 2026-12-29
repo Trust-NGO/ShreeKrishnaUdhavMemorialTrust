@@ -356,7 +356,7 @@ def add_event(
 
     return RedirectResponse("/admin/events", status_code=302)
 # ================= DELETE EVENT =================
-@router.get("/events/delete/{id}")
+@router.post("/events/delete/{id}")
 def delete_event(id: int, request: Request, db: Session = Depends(get_db)):
     admin_required(request)
     
