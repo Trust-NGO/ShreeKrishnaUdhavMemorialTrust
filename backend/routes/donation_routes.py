@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from database import get_db
 from services.payment_service import verify_payment_and_save
 from services.email_service import email_service
+from core.config import PUBLIC_BASE_URL
 
 import logging
 
@@ -34,7 +35,7 @@ def verify_payment(payment_data: PaymentVerificationData, db: Session = Depends(
             try:
                 safe_name = escape(payment_data.donor_name)
                 safe_amount = f"{result['amount']:,.2f}"
-                receipt_url = escape(result.get("receipt_url", "#"), quote=True)
+                receipt_url = escape(PUBLIC_BASE_URL + result.get("receipt_url", "#"), quote=True)
                 html_content = f"""
                 <html><body style="font-family:Arial,sans-serif">
                     <h2>Thank You for Your Donation!</h2>
