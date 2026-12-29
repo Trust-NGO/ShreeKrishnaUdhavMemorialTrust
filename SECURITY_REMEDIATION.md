@@ -50,6 +50,7 @@ Do not copy real secrets into this file or GitHub.
 - Request throttling is in-process memory. It resets on restart and is not shared across multiple workers/instances. A shared persistent rate-limit store is needed for stronger enforcement.
 - Random receipt URLs are bearer links. Anyone who obtains a link can view that donor's receipt; protect links and avoid sharing them publicly.
 - Older predictable receipt URLs are no longer served by the public static mount. Existing old receipt links may stop working.
+- ReportLab currently installs Pillow 13.0.0 transitively. pip-audit reports CVE-2026-137940, which is limited to explicit ImageMath integer division/modulo operations on specially crafted images. The application no longer decodes uploaded images and does not use ImageMath; CI ignores only this advisory while no fixed PyPI release is available. Recheck the advisory on every dependency update and remove the exception once a fixed release exists.
 - File signature checks are not malware scanning. Do not upload files from untrusted sources without further scanning.
 - No live Razorpay transaction, production database migration, penetration test, or external vulnerability scan has been performed by this branch-only change.
 
