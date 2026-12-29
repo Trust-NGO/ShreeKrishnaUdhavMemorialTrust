@@ -50,13 +50,22 @@ def record_failed_attempt(identifier: str):
         if (now - timestamp).total_seconds() < LOGIN_ATTEMPT_WINDOW
     ]
     login_attempts[identifier].append(now)
-    logger.warning(f"Failed login attempt for {identifier}")
+    logger.warning("Failed authentication or rate-limited action for identifier")
 
 
 def clear_attempts(identifier: str):
     """Clear attempts on successful login"""
     if identifier in login_attempts:
         del login_attempts[identifier]
+
+
+def consume_rate_limit(identifier: str, max_attempts: int = 10, window: int = 600) -> Tuple[bool, str]:
+    """Atomically check and count a request for an in-process rate limit."""
+    allowed, message = check_rate_limit(identifier, max_attempts=max_attempts, window=window)
+    if allowed:
+        now = datetime.now()
+        login_attempts.setdefault(identifier, []).append(now)
+    return allowed, message
 
 
 # ================= PASSWORD RESET =================
