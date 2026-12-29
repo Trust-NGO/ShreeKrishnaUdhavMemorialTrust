@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 
 from core.config import RAZORPAY_KEY_ID
 from services.payment_service import create_razorpay_order
-from utils.security import generate_csrf_token
+from utils.security import generate_csrf_token, consume_rate_limit
 
 router = APIRouter()
 
@@ -14,8 +14,12 @@ class CreateOrderRequest(BaseModel):
     amount: int = Field(..., ge=1, le=1000000, description="Amount in INR")
 
 @router.post("/create-order")
-def create_order(data: CreateOrderRequest):
+def create_order(data: CreateOrderRequest, request: Request):
     """Create Razorpay order."""
+    client_ip = request.client.host if request.client else "unknown"
+    allowed, _ = consume_rate_limit(f"razorpay-order:{client_ip}", max_attempts=10, window=600)
+    if not allowed:
+        return JSONResponse(status_code=429, content={"error": "Too many order requests. Please try again later."})
     try:
         return create_razorpay_order(data.amount)
     except Exception as e:
