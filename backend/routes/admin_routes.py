@@ -93,9 +93,7 @@ def log_audit_action(db: Session, action: str, action_details: str, user: str, u
 
 @router.get("/dashboard")
 def dashboard(request: Request, db: Session = Depends(get_db)):
-    print("Redirecting to homepage")
     admin_required(request)
-    print("Admin accessed dashboard")
     # ================= KPI COUNTS =================
     total_donation = db.query(Donation).count()
     total_contacts = db.query(Contact).count()
@@ -113,7 +111,6 @@ def dashboard(request: Request, db: Session = Depends(get_db)):
         .limit(5)
         .all()
     )
-    print("Recent Donations:", recent_donations)
     return templates.TemplateResponse(request, "admin/dashboard.html", {
         "request": request,
         "donations": total_donation,
