@@ -2,7 +2,7 @@ from utils.auth_guard import verify_password, hash_password
 from fastapi import APIRouter, Request, Form, Depends, HTTPException
 from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
-from utils.security import check_rate_limit, consume_rate_limit, record_failed_attempt, clear_attempts, generate_reset_token, validate_reset_token, mark_reset_token_used, validate_email, validate_password
+from utils.security import check_rate_limit, consume_rate_limit, record_failed_attempt, clear_attempts, generate_reset_token, validate_reset_token, consume_reset_token, validate_email, validate_password
 
 from database import get_db
 from models import AdminUser
@@ -227,11 +227,16 @@ def reset_password(
             "token": token
         })
     
+    # Atomically consume the token in the same transaction as the password change.
+    if not consume_reset_token(token, db):
+        db.rollback()
+        return templates.TemplateResponse("admin/reset_password.html", {
+            "request": request,
+            "error": "Invalid or expired token",
+            "token": token
+        })
     user.password = hash_password(new_password)
     db.commit()
-    
-    # Mark token as used
-    mark_reset_token_used(token, db)
     
     logger.info(f"Password reset successful for user: {user.username}")
     
