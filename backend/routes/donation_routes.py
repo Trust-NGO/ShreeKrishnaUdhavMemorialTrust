@@ -53,7 +53,7 @@ def verify_payment(payment_data: PaymentVerificationData, request: Request, db: 
                 if not email_service.send_email(str(payment_data.donor_email), "Donation Receipt - Thank You", html_content):
                     logger.error("Failed to send donation receipt email")
             except Exception:
-                logger.exception("Donation receipt email failed")
+                logger.error("Donation receipt email failed")
 
         logger.info("Payment verification completed")
         return result
