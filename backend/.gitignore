@@ -48,3 +48,6 @@ uploads/*
 # OS
 Thumbs.db
 .DS_Store
+
+# Generated donation receipts must never be committed
+receipts/*
