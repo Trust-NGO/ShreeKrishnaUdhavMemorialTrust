@@ -40,20 +40,20 @@ def login(
     rate_key = f"{username.strip().lower()}:{client_ip}"
     is_allowed, message = check_rate_limit(rate_key)
     if not is_allowed:
-        logger.warning(f"Rate limit exceeded for {username}")
+        logger.warning("Admin login rate limit exceeded")
         return templates.TemplateResponse(request, "admin/login.html", {
             "request": request,
             "error": message
         }, status_code=429)
 
-    logger.info(f"Login attempt for user: {username}")
+    logger.info("Admin login attempt")
 
     user = db.query(AdminUser).filter(AdminUser.username == username).first()
 
     # ❌ INVALID LOGIN
     if not user or not verify_password(password, user.password):
         record_failed_attempt(rate_key)
-        logger.warning(f"Invalid credentials for {username}")
+        logger.warning("Admin login credentials rejected")
         return templates.TemplateResponse(request, "admin/login.html", {
             "request": request,
             "error": "Invalid credentials"
@@ -65,7 +65,7 @@ def login(
     request.session["admin"] = user.username
     request.session["admin_id"] = user.id
     request.session["admin_role"] = user.role
-    logger.info(f"Admin logged in: {user.username} (ID: {user.id})")
+    logger.info("Admin login successful for user ID %s", user.id)
 
     return RedirectResponse(url="/admin/dashboard", status_code=302)
 
@@ -74,7 +74,7 @@ def login(
 def logout(request: Request):
     username = request.session.get("admin", "unknown")
     request.session.clear()
-    logger.info(f"Admin logged out: {username}")
+    logger.info("Admin logout completed")
     return RedirectResponse(url="/admin/login", status_code=302)
 
 
@@ -116,7 +116,7 @@ def forgot_password(
     
     if not user:
         # Don't reveal if user exists (security best practice)
-        logger.warning(f"Password reset request for non-existent user: {email}")
+        logger.info("Password reset requested for an unknown account")
         return templates.TemplateResponse(request, "admin/forgot_password.html", {
             "request": request,
             "message": "If the account exists, reset instructions will be sent to its registered email."
@@ -151,7 +151,7 @@ def forgot_password(
             "message": "If the account exists, reset instructions will be sent to its registered email."
         })
     
-    logger.info(f"Password reset token generated for user: {user.username}")
+    logger.info("Password reset token generated for admin user ID %s", user.id)
     
     return templates.TemplateResponse(request, "admin/forgot_password.html", {
         "request": request,
@@ -238,7 +238,7 @@ def reset_password(
     user.password = hash_password(new_password)
     db.commit()
     
-    logger.info(f"Password reset successful for user: {user.username}")
+    logger.info("Password reset successful for admin user ID %s", user.id)
     
     return templates.TemplateResponse(request, "admin/reset_password.html", {
         "request": request,
