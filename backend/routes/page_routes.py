@@ -12,6 +12,7 @@ from database import get_db
 from models import Event, News, TeamMember, Project, GalleryImage, Contact, Volunteer
 from services.email_service import email_service
 from utils.auth_guard import admin_required
+from utils.security import consume_rate_limit
 from html import escape
 
 logger = logging.getLogger(__name__)
@@ -126,6 +127,7 @@ def submit_contact(
 ):
     """Handle contact form submission with email notification"""
     try:
+        client_ip = "unknown"
         # Check for spam/rate limiting (3 submissions per 5 minutes from same email)
         recent_contacts = db.query(Contact).filter(
             and_(
@@ -212,7 +214,11 @@ def submit_volunteer(
 ):
     """Submit volunteer application"""
     try:
-        
+        client_ip = request.client.host if request.client else "unknown"
+        allowed, _ = consume_rate_limit(f"volunteer:{client_ip}", max_attempts=5, window=600)
+        if not allowed:
+            raise HTTPException(status_code=429, detail="Too many applications. Please try again later.")
+
         name = f"{first_name.strip()} {last_name.strip()}"
         recent_applications = db.query(Volunteer).filter(
             and_(
@@ -321,7 +327,7 @@ def update_status_api(
         <body style="font-family: Arial, sans-serif;">
             <div style="max-width: 600px; margin: 0 auto;">
                 <h2>Application Status Update</h2>
-                <p>Dear {vol.name},</p>
+                <p>Dear {escape(vol.name or "Volunteer")},</p>
                 <div style="background-color: {status_color}; color: white; padding: 15px; border-radius: 5px; margin: 20px 0;">
                     <p style="margin: 0; font-size: 18px; font-weight: bold;">Your Application Status: {status_text}</p>
                 </div>
