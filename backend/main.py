@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 
-from database import engine, Base
+from database import engine, Base, migrate_db
 from core.logging_config import setup_logging
 from core.lifespan import lifespan
 from core.middleware import setup_middlewares, error_handling_middleware
@@ -15,6 +15,7 @@ app = FastAPI(title="NGO ERP System", lifespan=lifespan)
 
 # Database tables
 Base.metadata.create_all(bind=engine)
+migrate_db()
 
 # Middlewares
 setup_middlewares(app)
