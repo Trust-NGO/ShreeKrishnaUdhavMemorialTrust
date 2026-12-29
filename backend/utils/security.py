@@ -157,6 +157,8 @@ def validate_password(password: str) -> Tuple[bool, str]:
     """Validate password strength"""
     if len(password) < 8:
         return False, "Password must be at least 8 characters"
+    if len(password.encode("utf-8")) > 72:
+        return False, "Password must not exceed 72 UTF-8 bytes"
     
     has_upper = any(c.isupper() for c in password)
     has_lower = any(c.islower() for c in password)
