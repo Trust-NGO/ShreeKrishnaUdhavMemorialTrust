@@ -52,6 +52,9 @@ def migrate_db():
             with engine.connect() as conn:
                 conn.execute(text("ALTER TABLE donations ADD COLUMN receipt_token VARCHAR(64)"))
                 conn.commit()
+        with engine.connect() as conn:
+            conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_donations_receipt_token ON donations (receipt_token)"))
+            conn.commit()
 
     # Volunteers: add new columns if missing
     if inspector.has_table("volunteers"):
