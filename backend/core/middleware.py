@@ -38,7 +38,11 @@ def setup_middlewares(app: FastAPI) -> None:
 async def error_handling_middleware(request: Request, call_next):
     """Apply same-origin checks to admin state-changing requests."""
     try:
-        if request.url.path.startswith("/admin/") and request.method in {"POST", "PUT", "PATCH", "DELETE"}:
+        protected_write = (
+            request.url.path.startswith("/admin/")
+            or request.url.path.startswith("/api/events")
+        )
+        if protected_write and request.method in {"POST", "PUT", "PATCH", "DELETE"}:
             source = request.headers.get("origin") or request.headers.get("referer")
             if not source or urlsplit(source).netloc != request.url.netloc:
                 return JSONResponse(
