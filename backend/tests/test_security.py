@@ -218,12 +218,16 @@ def test_live_asgi_routes_render_and_enforce_admin_origin():
             about = await client.get("/about")
             assert about.status_code == 200
             assert "About" in about.text
+            assert about.headers["x-content-type-options"] == "nosniff"
+            assert about.headers["x-frame-options"] == "DENY"
+            assert about.headers["referrer-policy"] == "strict-origin-when-cross-origin"
 
             login_page = await client.get("/admin/login")
             assert login_page.status_code == 200
 
             dashboard = await client.get("/admin/dashboard")
             assert dashboard.status_code == 401
+            assert dashboard.headers["cache-control"] == "no-store"
 
             cross_origin = await client.post(
                 "/admin/events/delete/999",
@@ -242,6 +246,9 @@ def test_live_asgi_routes_render_and_enforce_admin_origin():
 
             missing_receipt = await client.get("/receipts/not-a-valid-token")
             assert missing_receipt.status_code == 404
+
+            bad_host = await client.get("/about", headers={"Host": "attacker.example"})
+            assert bad_host.status_code == 400
 
     asyncio.run(exercise())
 
@@ -263,3 +270,35 @@ def test_receipt_token_migration_is_additive_and_idempotent(monkeypatch):
         assert "ix_donations_receipt_token" in indexes
     finally:
         engine.dispose()
+
+
+def test_render_environment_defaults_to_production_and_requires_secret():
+    import os
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    backend_root = Path(__file__).resolve().parents[1]
+    env = os.environ.copy()
+    env.pop("ENVIRONMENT", None)
+    env.pop("SESSION_SECRET_KEY", None)
+    env["RENDER"] = "true"
+    missing_secret = subprocess.run(
+        [sys.executable, "-c", "import core.config"],
+        cwd=backend_root,
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+    assert missing_secret.returncode != 0
+    assert "SESSION_SECRET_KEY must be set in production" in missing_secret.stderr
+
+    env["SESSION_SECRET_KEY"] = "S" * 40
+    valid_secret = subprocess.run(
+        [sys.executable, "-c", "import core.config; assert core.config.ENVIRONMENT == 'production'"],
+        cwd=backend_root,
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+    assert valid_secret.returncode == 0, valid_secret.stderr
