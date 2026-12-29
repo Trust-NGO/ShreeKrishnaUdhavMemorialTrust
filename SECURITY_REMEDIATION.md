@@ -43,7 +43,7 @@ Do not copy real secrets into this file or GitHub.
 
 ## Items that still require external verification
 
-1. Run the GitHub Actions checks and resolve every failure.
+1. GitHub Actions validation passed on branch commit `71425c768fd459ef5612dae9697781b314215627`: Python compilation, FastAPI app import/route registration, 11 regression/integration tests, and pip-audit (one narrowly documented Pillow advisory ignored).
 2. Run the app locally against a copy of the database; test login, logout, reset, uploads, contact/volunteer forms, donation order creation, payment verification, receipt download, and admin CRUD.
 3. Test Razorpay in test mode with a real test order before production payment use.
 4. Confirm current Render environment variables without exposing their values.
