@@ -115,18 +115,19 @@ def validate_reset_token(token: str, db) -> Tuple[bool, str, int]:
     return True, "Valid token", row.user_id
 
 
-def mark_reset_token_used(token: str, db):
-    """Invalidate a reset token after successful password change."""
+def consume_reset_token(token: str, db) -> bool:
+    """Atomically mark a valid reset token used within the caller's transaction."""
     from models import PasswordResetToken
 
-    row = db.query(PasswordResetToken).filter(
+    if not token or len(token) > 256:
+        return False
+    cutoff = datetime.utcnow() - timedelta(seconds=RESET_TOKEN_EXPIRY)
+    updated = db.query(PasswordResetToken).filter(
         PasswordResetToken.token_hash == _reset_token_hash(token),
         PasswordResetToken.used.is_(False),
-    ).first()
-    if row:
-        row.used = True
-        db.commit()
-        logger.info("Password reset token consumed")
+        PasswordResetToken.created_at >= cutoff,
+    ).update({"used": True}, synchronize_session=False)
+    return updated == 1
 
 
 def cleanup_expired_tokens(db):
