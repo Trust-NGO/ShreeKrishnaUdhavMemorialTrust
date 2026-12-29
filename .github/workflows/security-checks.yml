@@ -35,11 +35,17 @@ jobs:
         run: |
           python - <<'PY'
           import main
-          paths = {getattr(route, "path", None) for route in main.app.routes}
-          print("Registered routes:", sorted(str(path) for path in paths if path))
-          assert "/admin/volunteers/api/update-status" in paths
-          assert "/receipts/{token}" in paths
-          print("FastAPI application import and critical route checks passed")
+          from routes import page_routes
+          page_paths = {getattr(route, "path", None) for route in page_routes.router.routes}
+          included_router_ids = {
+              id(route.original_router)
+              for route in main.app.routes
+              if hasattr(route, "original_router")
+          }
+          assert "/admin/volunteers/api/update-status" in page_paths
+          assert "/receipts/{token}" in page_paths
+          assert id(page_routes.router) in included_router_ids
+          print("FastAPI import and protected route registration passed")
           PY
       - name: Run regression tests
         working-directory: backend
