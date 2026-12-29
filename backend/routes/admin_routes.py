@@ -21,7 +21,7 @@ router = APIRouter()
 def get_admin_from_session(request: Request):
     """Extract admin username and ID from session"""
     admin_username = request.session.get("admin", "unknown")
-    admin_id = request.session.get("admin_id", 1)  # Default to 1 if not found
+    admin_id = request.session.get("admin_id")
     return admin_username, admin_id
 
 
@@ -530,7 +530,8 @@ async def edit_team_member(
             return RedirectResponse(f"/admin/team_members?error={error_msg}", status_code=302)
         
         # Use UUID to prevent collisions
-        filename = f"{uuid4()}_{photo.filename}"
+        safe_original_name = os.path.basename(photo.filename.replace("\\", "/"))
+        filename = f"{uuid4()}_{safe_original_name}"
         file_path = os.path.join(TEAM_UPLOAD_DIR, filename)
 
         try:
