@@ -79,9 +79,13 @@ def verify_payment_and_save(data, db):
     if existing:
         if existing.payment_status != "paid":
             raise HTTPException(status_code=409, detail="Payment record requires reconciliation")
+        if not existing.receipt_token:
+            _, receipt_url = generate_receipt(existing, db)
+        else:
+            receipt_url = f"/receipts/{existing.receipt_token}"
         return {
             "status": "success",
-            "receipt_url": f"/receipts/receipt_{existing.id}.pdf",
+            "receipt_url": receipt_url,
             "amount": existing.amount,
             "duplicate": True,
         }
