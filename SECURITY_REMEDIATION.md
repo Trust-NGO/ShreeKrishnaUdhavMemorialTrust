@@ -23,6 +23,12 @@ This branch contains proposed security fixes for review and testing. It has not 
 - Updated FastAPI, Starlette, python-multipart, Pillow, and other pinned dependencies.
 - Added regression tests, a GitHub Actions test/dependency-audit workflow, and Dependabot configuration.
 
+## Critical repository exposure still requiring owner action
+
+The untouched public `main` branch still contains several generated donation receipt PDFs and associated QR images under `backend/receipts/`. These files may contain donor personal or financial information. They were removed only from this security branch to preserve the live `main` branch and its auto-deploy boundary.
+
+Until the deletion PR is merged, the files remain in the current public `main` tree. Even after merging, old Git commits can still contain the original files; fully purging them requires a coordinated Git history rewrite/force-push and may affect existing clones. Do not assume the exposure is resolved merely because the current branch tip no longer contains the files.
+
 ## Required production configuration before deployment
 
 Set and verify these Render environment variables before deploying this branch:
