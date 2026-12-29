@@ -1,7 +1,5 @@
+import bcrypt
 from fastapi import Request, HTTPException
-from passlib.context import CryptContext
-
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 
 def admin_required(request: Request):
@@ -12,18 +10,19 @@ def admin_required(request: Request):
 
 
 def hash_password(password: str) -> str:
-    """Hash a password without silently truncating bcrypt input."""
+    """Hash a password with bcrypt without silently truncating its input."""
     password = str(password)
-    if len(password.encode("utf-8")) > 72:
+    encoded = password.encode("utf-8")
+    if len(encoded) > 72:
         raise ValueError("Password must not exceed 72 UTF-8 bytes")
-    return pwd_context.hash(password)
+    return bcrypt.hashpw(encoded, bcrypt.gensalt(rounds=12)).decode("utf-8")
 
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
     try:
-        plain_password = str(plain_password)
-        if len(plain_password.encode("utf-8")) > 72:
+        encoded = str(plain_password).encode("utf-8")
+        if len(encoded) > 72:
             return False
-        return pwd_context.verify(plain_password, hashed_password)
-    except Exception:
+        return bcrypt.checkpw(encoded, hashed_password.encode("utf-8"))
+    except (ValueError, TypeError, UnicodeError):
         return False
