@@ -38,8 +38,10 @@ def login(
     # ================= RATE LIMITING =================
     client_ip = request.client.host if request.client else "unknown"
     rate_key = f"{username.strip().lower()}:{client_ip}"
-    ip_allowed, _ = consume_rate_limit(f"login-ip:{client_ip}", max_attempts=20, window=600)
-    account_allowed, _ = consume_rate_limit(f"login-account:{username.strip().lower()}", max_attempts=10, window=600)
+    ip_key = f"login-ip:{client_ip}"
+    account_key = f"login-account:{username.strip().lower()}"
+    ip_allowed, _ = check_rate_limit(ip_key, max_attempts=20, window=600)
+    account_allowed, _ = check_rate_limit(account_key, max_attempts=10, window=600)
     is_allowed, message = check_rate_limit(rate_key)
     if not ip_allowed or not account_allowed or not is_allowed:
         logger.warning("Admin login rate limit exceeded")
@@ -55,6 +57,8 @@ def login(
     # ❌ INVALID LOGIN
     if not user or not verify_password(password, user.password):
         record_failed_attempt(rate_key)
+        record_failed_attempt(ip_key, window=600)
+        record_failed_attempt(account_key, window=600)
         logger.warning("Admin login credentials rejected")
         return templates.TemplateResponse(request, "admin/login.html", {
             "request": request,
@@ -63,6 +67,8 @@ def login(
 
     # ✅ SUCCESS LOGIN
     clear_attempts(rate_key)
+    clear_attempts(ip_key)
+    clear_attempts(account_key)
     request.session.clear()
     request.session["admin"] = user.username
     request.session["admin_id"] = user.id
